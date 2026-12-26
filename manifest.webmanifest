@@ -1,0 +1,28 @@
+{
+  "name": "JARVIS Mk.4 — 개인 비서",
+  "short_name": "JARVIS",
+  "description": "크롬 핸즈프리 음성 PWA 개인 비서 — 아크 리액터 HUD, 학습 엔진, 퀴즈, 루틴, 타이머, 오프라인 동작",
+  "lang": "ko",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#050b14",
+  "background_color": "#050b14",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

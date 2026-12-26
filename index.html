@@ -1,0 +1,3557 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050b14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<title>JARVIS Mk.4</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<style>
+/*
+  이 화면이 무엇일 수 있는지:
+  1) 스타크 타워 유리 벽에 떠 있는 홀로그램 HUD — 청록 빛이 유리를 타고 흐른다.
+  2) 낡은 잠수함의 청록 계기판 — 동그란 눈금과 바늘이 천천히 돈다.
+  3) 아이언맨 헬멧 속 시야 — 화면 전체가 곧 하나의 유리 투영판.
+  고른 것: (3) 헬멧 속 시야. 바탕은 심해처럼 짙은 네이비(#050b14) 한 판이고,
+  화면 한가운데 아크 리액터가 숨 쉬며, 그 빛(시안 #22d3ee → 스카이 #38bdf8)이
+  글자·테두리·눈금에 그대로 비친다. 모든 것은 그 리액터를 향해 놓인다.
+*/
+:root {
+  --bg: #050b14;
+  --panel: rgba(10, 24, 42, 0.80);
+  --line: rgba(56, 189, 248, 0.22);
+  --line-strong: rgba(34, 211, 238, 0.46);
+  --cyan: #22d3ee;
+  --sky: #38bdf8;
+  --ink: #e8f7ff;
+  --dim: #97bccf;
+  --amber: #fbbf24;
+  --danger: #fb7185;
+  --ok: #34d399;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --font-ui: "Pretendard", system-ui, -apple-system, "Malgun Gothic", sans-serif;
+  --font-hud: "Barlow Condensed", "Pretendard", sans-serif;
+  --font-mono: "JetBrains Mono", "Pretendard", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+body {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.5;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(34, 211, 238, 0.13), transparent 55%),
+    radial-gradient(90% 60% at 50% 100%, rgba(56, 189, 248, 0.09), transparent 60%),
+    var(--bg);
+  overflow-x: hidden;
+}
+body::before {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+  background-size: 38px 38px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 76%);
+  mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 76%);
+  z-index: 0;
+}
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+
+.app {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 14px calc(12px + var(--safe-b));
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+/* ── 상단 HUD: 이름·시계·상태 바 ─────────────────────────── */
+.hud-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 14px 2px 6px; border-bottom: 1px solid var(--line); }
+.brand-title { margin: 0; font-family: var(--font-hud); font-size: 27px; letter-spacing: 0.09em; font-weight: 700; color: var(--cyan); text-shadow: 0 0 18px rgba(34, 211, 238, 0.55); line-height: 1; }
+.brand-title span { color: var(--sky); font-weight: 500; font-size: 0.6em; letter-spacing: 0.14em; margin-left: 4px; }
+.brand-sub { margin: 5px 0 0; font-size: 12px; color: var(--dim); letter-spacing: 0.04em; }
+.clock-wrap { text-align: right; flex: 0 0 auto; }
+.clock-time { font-family: var(--font-mono); font-size: 28px; font-weight: 700; color: var(--ink); letter-spacing: 0.04em; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(56, 189, 248, 0.45); }
+.clock-date { font-family: var(--font-hud); font-size: 13px; color: var(--sky); letter-spacing: 0.08em; margin-top: 5px; }
+.status-bar { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; scrollbar-width: none; min-width: 0; }
+.status-bar::-webkit-scrollbar { display: none; }
+.status-chip { flex: 0 0 auto; font-family: var(--font-hud); font-size: 13px; letter-spacing: 0.06em; color: var(--sky); border: 1px solid var(--line); background: rgba(8, 20, 34, 0.72); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.status-chip.is-off { color: var(--dim); border-color: rgba(151, 188, 207, 0.26); }
+.status-chip--live { color: var(--ok); border-color: rgba(52, 211, 153, 0.38); }
+.status-chip--timer { color: var(--amber); border-color: rgba(251, 191, 36, 0.5); background: rgba(60, 40, 6, 0.5); font-family: var(--font-mono); }
+
+/* ── 탭 ────────────────────────────────────────────────── */
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; background: rgba(8, 20, 34, 0.66); border: 1px solid var(--line); border-radius: 14px; padding: 4px; flex: 0 0 auto; }
+.tab-btn { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--dim); font-family: var(--font-ui); font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.tab-btn.is-active { background: linear-gradient(180deg, rgba(34, 211, 238, 0.24), rgba(56, 189, 248, 0.10)); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 18px rgba(34, 211, 238, 0.18); }
+.tab-btn:active { transform: scale(0.98); }
+
+/* ── 콘솔 탭 ───────────────────────────────────────────── */
+.tab-panel { flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; }
+.console-grid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+.reactor-col { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0 0; flex: 0 0 auto; }
+.console-col { flex: 1 1 auto; display: flex; flex-direction: column; gap: 7px; min-height: 0; min-width: 0; }
+
+/* 아크 리액터: 상태(대기·듣는 중·말하는 중·타이머)에 따라 빛깔과 회전 속도가 바뀐다 */
+.reactor {
+  position: relative;
+  width: min(40vw, 168px);
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+  --glow: #22d3ee;
+  --spin-outer: 18s;
+  --spin-mid: 26s;
+  --spin-inner: 9s;
+  --pulse: 3.2s;
+}
+.reactor svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.reactor.is-idle { --glow: #22d3ee; }
+.reactor.is-listening { --glow: #38bdf8; --spin-outer: 5.5s; --spin-mid: 8s; --spin-inner: 3.2s; --pulse: 0.9s; }
+.reactor.is-speaking { --glow: #a5f3fc; --spin-outer: 10s; --spin-mid: 14s; --spin-inner: 4.5s; --pulse: 1.2s; }
+.reactor.is-timer { --glow: #fbbf24; --spin-outer: 11s; --spin-mid: 15s; --spin-inner: 5.5s; --pulse: 1.9s; }
+.reactor circle, .reactor polygon, .reactor g { transform-box: view-box; transform-origin: 50% 50%; }
+.r-halo { fill: var(--glow); opacity: 0.08; }
+.r-ticks { fill: none; stroke: var(--glow); stroke-width: 7; stroke-dasharray: 2 9.728; opacity: 0.34; }
+.r-ring { fill: none; stroke: var(--glow); }
+.r-ring-outer { stroke-width: 2; stroke-dasharray: 5 11; opacity: 0.72; animation: rSpin var(--spin-outer) linear infinite; }
+.r-ring-mid { stroke-width: 3; stroke-dasharray: 52 14; opacity: 0.82; animation: rSpinRev var(--spin-mid) linear infinite; }
+.r-ring-inner { stroke-width: 2; stroke-dasharray: 10 8; opacity: 0.9; animation: rSpin var(--spin-inner) linear infinite; }
+.r-progress { fill: none; stroke: var(--glow); stroke-width: 3.5; stroke-linecap: round; opacity: 0; transition: opacity 0.25s; transform-box: view-box; transform-origin: 50% 50%; }
+.reactor.is-timer .r-progress { opacity: 1; }
+.r-ripple { fill: none; stroke: var(--glow); stroke-width: 2; opacity: 0; }
+.reactor.is-listening .r-ripple { animation: rRipple 1.5s ease-out infinite; }
+.reactor.is-listening .r-ripple--2 { animation-delay: 0.5s; }
+.reactor.is-speaking .r-ripple { animation: rRipple 1.1s ease-out infinite; }
+.r-core-glow { fill: var(--glow); opacity: 0.30; filter: blur(7px); animation: rPulse var(--pulse) ease-in-out infinite; }
+.r-core { fill: var(--glow); opacity: 0.95; animation: rPulse var(--pulse) ease-in-out infinite; }
+.r-core-inner { fill: #f2fdff; opacity: 0.92; animation: rPulse var(--pulse) ease-in-out infinite; }
+.r-tri { fill: none; stroke: var(--glow); stroke-width: 2.6; opacity: 0.9; filter: drop-shadow(0 0 5px var(--glow)); }
+@keyframes rSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes rSpinRev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+@keyframes rPulse { 0%, 100% { transform: scale(0.94); } 50% { transform: scale(1.07); } }
+@keyframes rRipple { 0% { transform: scale(0.55); opacity: 0.85; } 100% { transform: scale(1.32); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .r-ring-outer, .r-ring-mid, .r-ring-inner, .r-core, .r-core-glow, .r-core-inner, .r-ripple { animation-duration: 40s; }
+}
+.reactor-caption { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 38px; }
+.reactor-timer { font-family: var(--font-mono); font-size: 24px; font-weight: 700; color: var(--amber); letter-spacing: 0.08em; line-height: 1.1; text-shadow: 0 0 14px rgba(251, 191, 36, 0.65); font-variant-numeric: tabular-nums; }
+.reactor-state { font-family: var(--font-hud); font-size: 13px; letter-spacing: 0.14em; color: var(--sky); }
+
+.log {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: linear-gradient(180deg, rgba(10, 24, 42, 0.84), rgba(5, 14, 26, 0.84));
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 10px 11px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
+}
+.log-row { max-width: 92%; padding: 7px 11px 8px; border-radius: 14px; border: 1px solid transparent; font-size: 15px; overflow-wrap: anywhere; flex: 0 0 auto; }
+.log-row.is-jarvis { align-self: flex-start; background: rgba(34, 211, 238, 0.08); border-color: rgba(34, 211, 238, 0.28); box-shadow: 0 0 22px rgba(34, 211, 238, 0.06); }
+.log-row.is-user { align-self: flex-end; background: rgba(56, 189, 248, 0.17); border-color: rgba(56, 189, 248, 0.42); }
+.log-row.is-system { align-self: center; background: rgba(151, 188, 207, 0.08); border-color: rgba(151, 188, 207, 0.22); color: var(--dim); font-size: 13.5px; max-width: 100%; text-align: center; }
+.log-meta { display: flex; justify-content: space-between; gap: 14px; min-width: 104px; font-family: var(--font-hud); font-size: 11px; letter-spacing: 0.14em; color: var(--dim); margin-bottom: 1px; }
+.log-row.is-jarvis .log-who { color: var(--cyan); }
+.log-row.is-user .log-who { color: var(--sky); }
+.log-text { white-space: pre-wrap; line-height: 1.55; }
+
+.quick-chips { display: flex; gap: 6px; overflow-x: auto; padding: 1px 0 3px; scrollbar-width: none; min-width: 0; flex: 0 0 auto; }
+.quick-chips::-webkit-scrollbar { display: none; }
+.chip-btn { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: rgba(9, 22, 38, 0.82); color: var(--ink); font-family: var(--font-ui); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.chip-btn:active { background: rgba(34, 211, 238, 0.24); transform: scale(0.97); }
+
+.cmd-bar { display: flex; gap: 6px; align-items: stretch; flex: 0 0 auto; }
+.mic-btn, .send-btn { flex: 0 0 auto; min-width: 48px; min-height: 48px; border-radius: 14px; border: 1px solid var(--line-strong); background: rgba(9, 22, 38, 0.9); color: var(--cyan); font-size: 20px; cursor: pointer; }
+.mic-btn.is-off { color: var(--dim); border-color: rgba(151, 188, 207, 0.26); }
+.mic-btn.is-listening { color: #ffffff; background: rgba(56, 189, 248, 0.38); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), 0 0 22px rgba(56, 189, 248, 0.55); }
+.mic-btn:active, .send-btn:active { transform: scale(0.97); }
+.send-btn { padding: 0 16px; font-family: var(--font-ui); font-size: 15px; font-weight: 700; color: #04202b; background: linear-gradient(180deg, #67e8f9, #22d3ee); border-color: transparent; }
+.hud-input { flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line-strong); background: rgba(6, 16, 28, 0.94); color: var(--ink); font-family: var(--font-ui); font-size: 16px; outline: none; }
+.hud-input::placeholder { color: rgba(151, 188, 207, 0.72); }
+.hud-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2), 0 0 20px rgba(34, 211, 238, 0.15); }
+.hud-input[type="date"] { color-scheme: dark; }
+
+/* ── 기억·할일 / 도구·설정 탭 ───────────────────────────── */
+.panel-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding-bottom: 4px; }
+.hud-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hud-card--danger { border-color: rgba(251, 113, 133, 0.32); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-head h2 { margin: 0; font-family: var(--font-ui); font-size: 17px; font-weight: 700; color: var(--ink); }
+.card-badge { font-family: var(--font-mono); font-size: 13px; color: var(--cyan); border: 1px solid var(--line-strong); border-radius: 999px; padding: 1px 9px; }
+.item-list { display: flex; flex-direction: column; gap: 6px; }
+.item-row { display: flex; align-items: center; gap: 6px; min-height: 50px; padding: 3px 3px 3px 8px; border-radius: 12px; background: rgba(6, 16, 28, 0.62); border: 1px solid var(--line); }
+.item-idx { flex: 0 0 auto; font-family: var(--font-mono); font-size: 12px; color: var(--dim); min-width: 16px; text-align: right; }
+.item-text { flex: 1 1 auto; min-width: 0; font-size: 15px; overflow-wrap: anywhere; padding: 4px 0; }
+.item-sub { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--dim); margin-top: 2px; }
+.item-row.is-done .item-text { color: var(--dim); text-decoration: line-through; }
+.item-btn { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--dim); font-size: 16px; cursor: pointer; }
+.item-btn:active { background: rgba(251, 113, 133, 0.2); color: var(--danger); }
+.item-check { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line-strong); background: rgba(6, 16, 28, 0.82); color: var(--cyan); font-size: 18px; font-weight: 700; cursor: pointer; }
+.item-row.is-done .item-check { background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.52); color: var(--ok); }
+.dday-tag { color: var(--amber); font-family: var(--font-mono); font-size: 13px; }
+.empty { margin: 0; padding: 8px 4px; color: var(--dim); font-size: 14px; }
+.mini-form { display: flex; gap: 6px; align-items: stretch; }
+.mini-form--stack { flex-wrap: wrap; }
+.mini-form .hud-input { min-height: 46px; }
+.mini-form--stack .hud-input { flex: 1 1 110px; }
+.hud-btn { flex: 0 0 auto; min-height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: rgba(34, 211, 238, 0.16); color: var(--ink); font-family: var(--font-ui); font-size: 15px; font-weight: 700; cursor: pointer; }
+.hud-btn:active { transform: scale(0.97); background: rgba(34, 211, 238, 0.3); }
+.hud-btn--ghost { background: transparent; color: var(--sky); }
+.hud-btn--danger { background: rgba(251, 113, 133, 0.16); border-color: rgba(251, 113, 133, 0.5); color: #ffd6dc; }
+.hud-btn[data-armed="1"] { background: rgba(251, 113, 133, 0.38); border-color: var(--danger); color: #ffffff; }
+.field-row { display: flex; flex-direction: column; gap: 6px; }
+.field-row--switch { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.field-label { font-size: 14.5px; color: var(--dim); }
+.field-inline { display: flex; gap: 6px; align-items: stretch; }
+.switch { flex: 0 0 auto; width: 60px; height: 44px; padding: 6px; border-radius: 999px; border: 1px solid var(--line-strong); background: rgba(6, 16, 28, 0.9); cursor: pointer; display: flex; align-items: center; }
+.switch-knob { display: block; width: 26px; height: 26px; border-radius: 50%; background: var(--dim); transition: transform 0.18s, background 0.18s, box-shadow 0.18s; }
+.switch.is-on { border-color: var(--cyan); }
+.switch.is-on .switch-knob { transform: translateX(22px); background: var(--cyan); box-shadow: 0 0 14px rgba(34, 211, 238, 0.7); }
+.hint-line { margin: 0; font-size: 13.5px; color: var(--dim); line-height: 1.5; }
+.preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.preset-btn { min-height: 56px; border-radius: 14px; border: 1px solid var(--line-strong); background: rgba(6, 16, 28, 0.72); color: var(--ink); font-family: var(--font-ui); cursor: pointer; display: flex; align-items: baseline; justify-content: center; gap: 3px; }
+.preset-btn strong { font-family: var(--font-mono); font-size: 22px; color: var(--cyan); }
+.preset-btn span { font-size: 13px; color: var(--dim); }
+.preset-btn:active { background: rgba(34, 211, 238, 0.25); }
+.timer-live { flex: 1 1 auto; font-family: var(--font-mono); font-size: 15px; color: var(--amber); display: flex; align-items: center; }
+.hud-select { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line-strong); background: rgba(6, 16, 28, 0.94); color: var(--ink); font-family: var(--font-ui); font-size: 15px; }
+.hud-textarea { width: 100%; min-height: 86px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-strong); background: rgba(6, 16, 28, 0.94); color: var(--ink); font-family: var(--font-mono); font-size: 14px; line-height: 1.5; resize: vertical; outline: none; }
+.hud-textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2); }
+.hud-textarea--out { border-color: var(--line); background: rgba(4, 12, 22, 0.92); color: #c8f7ff; }
+.btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-row .hud-btn { flex: 1 1 auto; }
+
+/* ── 학습 두뇌 · 성격 모드 · 루틴 · HUD 게이지 (Mk.4) ───── */
+.brain-sub { margin: 0; font-size: 13px; color: var(--sky); letter-spacing: 0.02em; }
+.qa-q { color: var(--ink); font-weight: 600; }
+.qa-tag { display: inline-block; margin-left: 4px; font-family: var(--font-hud); font-size: 11px; letter-spacing: 0.04em; color: var(--sky); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; vertical-align: 1px; }
+.qa-tag--mine { color: var(--ok); border-color: rgba(52, 211, 153, 0.4); }
+.qa-a { display: block; white-space: pre-wrap; font-family: var(--font-ui); font-size: 13px; color: var(--dim); margin-top: 2px; }
+.persona-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.persona-btn { min-height: 60px; padding: 6px; border-radius: 14px; border: 1px solid var(--line-strong); background: rgba(6, 16, 28, 0.72); color: var(--ink); font-family: var(--font-ui); font-size: 15px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.persona-btn small { font-size: 12px; font-weight: 500; color: var(--dim); }
+.persona-btn:active { transform: scale(0.98); }
+.persona-btn.is-active { background: linear-gradient(180deg, rgba(34, 211, 238, 0.24), rgba(56, 189, 248, 0.10)); box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 18px rgba(34, 211, 238, 0.18); }
+.gauge-list { display: flex; flex-direction: column; gap: 9px; }
+.gauge-head { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 3px; }
+.gauge-label { color: var(--dim); }
+.gauge-val { font-family: var(--font-mono); color: var(--cyan); }
+.gauge-track { height: 8px; border-radius: 999px; background: rgba(6, 16, 28, 0.9); border: 1px solid var(--line); overflow: hidden; }
+.gauge-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #22d3ee, #38bdf8); box-shadow: 0 0 12px rgba(34, 211, 238, 0.5); transition: width 0.25s; }
+.routine-run { flex: 1 1 auto; min-height: 44px; min-width: 0; text-align: left; border: 0; background: transparent; color: var(--ink); font-family: var(--font-ui); font-size: 15px; font-weight: 600; cursor: pointer; padding: 5px 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.routine-run small { font-weight: 400; color: var(--dim); font-size: 12px; }
+.routine-run:active { transform: scale(0.98); color: var(--cyan); }
+
+/* ── 넓은 화면: 리액터는 왼쪽에 서고 콘솔이 오른쪽에서 흐른다 ── */
+@media (min-width: 860px) {
+  .app { padding-left: 22px; padding-right: 22px; gap: 10px; }
+  .console-grid { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); column-gap: 18px; align-items: stretch; }
+  .reactor-col { justify-content: center; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); padding: 14px; }
+  .reactor { width: min(30vw, 232px); }
+  .panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* ── 아주 낮은 가로 화면: 페이지가 대신 스크롤한다 ── */
+@media (max-height: 540px) and (max-width: 859px) {
+  .app { height: auto; min-height: 100dvh; overflow: visible; }
+  .console-grid { overflow: visible; }
+  .log { min-height: 160px; max-height: 46vh; }
+  .tab-panel { overflow: visible; }
+}
+
+/* ── Mk.4: 핸즈프리 · 마이크 안내 배너 · 보이스 튜닝 · 타이핑 HUD · PWA 설치 ── */
+.mic-banner { display: flex; align-items: flex-start; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 14px; border: 1px solid rgba(251, 191, 36, 0.58); background: rgba(60, 40, 6, 0.78); color: #fde68a; font-size: 13.5px; line-height: 1.45; flex: 0 0 auto; }
+.mic-banner-text { flex: 1 1 auto; min-width: 0; padding-top: 4px; }
+.mic-banner-close { flex: 0 0 auto; width: 44px; height: 44px; border: 0; background: transparent; color: #fde68a; font-size: 16px; cursor: pointer; border-radius: 10px; }
+.mic-banner-close:active { background: rgba(251, 191, 36, 0.22); }
+.handsfree-btn { flex: 0 0 auto; min-width: 48px; min-height: 48px; padding: 0 9px; border-radius: 14px; border: 1px solid var(--line-strong); background: rgba(9, 22, 38, 0.9); color: var(--sky); font-family: var(--font-ui); font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.handsfree-btn.is-on { color: #04202b; background: linear-gradient(180deg, #67e8f9, #22d3ee); border-color: transparent; box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25), 0 0 20px rgba(34, 211, 238, 0.5); }
+.handsfree-btn.is-off { color: var(--dim); border-color: rgba(151, 188, 207, 0.26); }
+.handsfree-btn:active { transform: scale(0.97); }
+@keyframes typeBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.log-row.is-typing .log-text::after { content: "▌"; margin-left: 2px; color: var(--cyan); animation: typeBlink 0.8s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .log-row.is-typing .log-text::after { animation: none; }
+}
+.range-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.range-row .field-label { flex: 0 0 72px; }
+.range-row input[type="range"] { flex: 1 1 auto; min-width: 0; height: 44px; accent-color: var(--cyan); background: transparent; }
+.range-val { flex: 0 0 auto; min-width: 50px; text-align: right; font-family: var(--font-mono); font-size: 14px; color: var(--cyan); }
+.voice-hint { font-family: var(--font-mono); font-size: 12px; color: var(--dim); }
+.pwa-ready { border-color: rgba(52, 211, 153, 0.5); color: var(--ok); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hud-top">
+    <div class="brand">
+      <h1 class="brand-title">JARVIS<span>Mk.4</span></h1>
+      <p class="brand-sub">크롬 핸즈프리 음성 PWA 에디션 · 학습 엔진 · 성격 모드 · 루틴 · 퀴즈 · 오프라인 동작</p>
+    </div>
+    <div class="clock-wrap">
+      <div id="clockTime" class="clock-time">--:--:--</div>
+      <div id="clockDate" class="clock-date">----.--.--</div>
+    </div>
+  </header>
+
+  <div class="status-bar" aria-label="시스템 상태">
+    <span id="chipOnline" class="status-chip status-chip--live">● ONLINE</span>
+    <span id="chipTts" class="status-chip">🔊 TTS</span>
+    <span id="chipMic" class="status-chip">🎙 STT</span>
+    <span id="chipData" class="status-chip">🧠 0 · 📋 0</span>
+    <span id="chipPersona" class="status-chip">🎭 표준</span>
+    <span id="chipIQ" class="status-chip">🧠 IQ Lv.1</span>
+    <span id="chipQuiz" class="status-chip">🎯 0% · 🔥0</span>
+    <span id="chipHandsFree" class="status-chip status-chip--live" hidden>🔁 핸즈프리</span>
+    <span id="chipInstall" class="status-chip" hidden>📲 앱 설치 가능</span>
+    <span id="chipTimer" class="status-chip status-chip--timer" hidden>⏱ 25:00</span>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="JARVIS 화면">
+    <button type="button" id="tabBtnConsole" class="tab-btn is-active" role="tab" aria-selected="true" aria-controls="tabConsole">콘솔</button>
+    <button type="button" id="tabBtnMemory" class="tab-btn" role="tab" aria-selected="false" aria-controls="tabMemory">기억·할일</button>
+    <button type="button" id="tabBtnTools" class="tab-btn" role="tab" aria-selected="false" aria-controls="tabTools">도구·설정</button>
+  </nav>
+
+  <main class="stage" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0;">
+    <!-- ░░ 콘솔 탭 ░░ -->
+    <section id="tabConsole" class="tab-panel console-grid" role="tabpanel" aria-labelledby="tabBtnConsole">
+      <div class="reactor-col">
+        <div id="reactor" class="reactor is-idle" role="img" aria-label="아크 리액터: JARVIS 상태 표시">
+          <svg viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+            <circle class="r-halo" cx="120" cy="120" r="114"></circle>
+            <circle class="r-ticks" cx="120" cy="120" r="112"></circle>
+            <g class="r-ring r-ring-outer"><circle cx="120" cy="120" r="98"></circle></g>
+            <g class="r-ring r-ring-mid"><circle cx="120" cy="120" r="84"></circle></g>
+            <g class="r-ring r-ring-inner"><circle cx="120" cy="120" r="68"></circle></g>
+            <circle class="r-progress" id="reactorProgress" cx="120" cy="120" r="104" transform="rotate(-90 120 120)" stroke-dasharray="653.5" stroke-dashoffset="0"></circle>
+            <circle class="r-ripple" cx="120" cy="120" r="56"></circle>
+            <circle class="r-ripple r-ripple--2" cx="120" cy="120" r="56"></circle>
+            <circle class="r-core-glow" cx="120" cy="120" r="42"></circle>
+            <circle class="r-core" cx="120" cy="120" r="27"></circle>
+            <polygon class="r-tri" points="120,92 145,136 95,136"></polygon>
+            <circle class="r-core-inner" cx="120" cy="120" r="11"></circle>
+          </svg>
+        </div>
+        <div class="reactor-caption">
+          <span id="reactorTimer" class="reactor-timer" hidden>25:00</span>
+          <span id="reactorState" class="reactor-state">대기 중 · STANDBY</span>
+        </div>
+      </div>
+
+      <div class="console-col">
+        <div id="logList" class="log" aria-live="polite" aria-label="대화 기록"></div>
+
+        <div id="micBanner" class="mic-banner" role="alert" hidden>
+          <span class="mic-banner-text">피클 앱 안에서는 마이크가 잠겨 있어요 → 크롬 주소로 열거나 키보드 마이크를 눌러 주세요!</span>
+          <button type="button" id="micBannerClose" class="mic-banner-close" aria-label="마이크 안내 닫기">✕</button>
+        </div>
+
+        <div id="quickChips" class="quick-chips" aria-label="빠른 명령">
+          <button type="button" class="chip-btn" data-cmd="오늘 브리핑">🛰 브리핑</button>
+          <button type="button" class="chip-btn" data-cmd="지금 몇 시">🕒 시간</button>
+          <button type="button" class="chip-btn" data-cmd="할 일">📋 할 일</button>
+          <button type="button" class="chip-btn" data-cmd="기억 보여줘">🧠 기억</button>
+          <button type="button" class="chip-btn" data-cmd="타이머 25분">⏱ 타이머 25분</button>
+          <button type="button" class="chip-btn" data-cmd="디데이">📅 디데이</button>
+          <button type="button" class="chip-btn" data-cmd="주사위">🎲 주사위</button>
+          <button type="button" class="chip-btn" data-cmd="농담">😄 농담</button>
+          <button type="button" class="chip-btn" data-cmd="루틴 공부">⚡ 루틴 공부</button>
+          <button type="button" class="chip-btn" data-cmd="퀴즈">🎯 퀴즈</button>
+          <button type="button" class="chip-btn" data-cmd="배운 것">🧠 배운 것</button>
+          <button type="button" class="chip-btn" data-cmd="도움말">❓ 도움말</button>
+        </div>
+
+        <form id="cmdForm" class="cmd-bar" autocomplete="off">
+          <button type="button" id="micBtn" class="mic-btn" aria-label="음성으로 명령하기">🎙</button>
+          <button type="button" id="handsFreeBtn" class="handsfree-btn is-off" role="switch" aria-checked="false" aria-label="핸즈프리 연속 대화 모드">🔁 핸즈프리</button>
+          <input id="cmdInput" class="hud-input" type="text" maxlength="400" placeholder="자비스에게 말하세요… (예: 브리핑)" enterkeyhint="send" autocomplete="off" />
+          <button type="submit" id="sendBtn" class="send-btn">전송</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ░░ 기억·할일 탭 ░░ -->
+    <section id="tabMemory" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnMemory" hidden>
+      <div class="panel-grid">
+        <article class="hud-card">
+          <header class="card-head"><h2>🧠 장기 기억</h2><span id="memCount" class="card-badge">0</span></header>
+          <div id="memList" class="item-list"></div>
+          <form id="memForm" class="mini-form" autocomplete="off">
+            <input id="memInput" class="hud-input" type="text" maxlength="300" placeholder="기억할 내용을 적어 주세요" autocomplete="off" />
+            <button type="submit" class="hud-btn">기억하기</button>
+          </form>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>📋 할 일</h2><span id="taskCount" class="card-badge">0</span></header>
+          <div id="taskList" class="item-list"></div>
+          <form id="taskForm" class="mini-form" autocomplete="off">
+            <input id="taskInput" class="hud-input" type="text" maxlength="200" placeholder="할 일을 적어 주세요" autocomplete="off" />
+            <button type="submit" class="hud-btn">추가</button>
+          </form>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>📅 디데이</h2><span id="ddayCount" class="card-badge">0</span></header>
+          <div id="ddayList" class="item-list"></div>
+          <form id="ddayForm" class="mini-form mini-form--stack" autocomplete="off">
+            <input id="ddayLabel" class="hud-input" type="text" maxlength="40" placeholder="이름 (예: 해커톤)" autocomplete="off" />
+            <input id="ddayDate" class="hud-input" type="date" aria-label="디데이 날짜" />
+            <button type="submit" class="hud-btn">등록</button>
+          </form>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>🧠 학습 두뇌</h2><span id="brainCount" class="card-badge">0</span></header>
+          <p id="brainStats" class="hint-line">IQ Lv.1 · 기본 지식 20개</p>
+          <p class="brain-sub">📚 배운 지식 · 기본 지식</p>
+          <div id="qaList" class="item-list"></div>
+          <form id="qaForm" class="mini-form mini-form--stack" autocomplete="off">
+            <input id="qaQ" class="hud-input" type="text" maxlength="300" placeholder="질문 (예: 해커톤이 뭐야?)" autocomplete="off" />
+            <input id="qaA" class="hud-input" type="text" maxlength="1000" placeholder="대답" autocomplete="off" />
+            <button type="submit" class="hud-btn">가르치기</button>
+          </form>
+          <p class="brain-sub">📌 자동으로 배운 사실</p>
+          <div id="factList" class="item-list"></div>
+          <form id="factForm" class="mini-form mini-form--stack" autocomplete="off">
+            <input id="factKey" class="hud-input" type="text" maxlength="30" placeholder="항목 (예: 꿈)" autocomplete="off" />
+            <input id="factValue" class="hud-input" type="text" maxlength="200" placeholder="내용 (예: 앱 개발자)" autocomplete="off" />
+            <button type="submit" class="hud-btn">사실 추가</button>
+          </form>
+          <p class="hint-line">명령: "배워 질문 = 대답" · "배운 것" · "잊어 번호/질문" · "사실 잊어 번호"</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ░░ 도구·설정 탭 ░░ -->
+    <section id="tabTools" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnTools" hidden>
+      <div class="panel-grid">
+        <article class="hud-card">
+          <header class="card-head"><h2>⚙️ 설정</h2></header>
+          <div class="field-row">
+            <label class="field-label" for="nickInput">호칭 (JARVIS가 이렇게 불러요)</label>
+            <div class="field-inline">
+              <input id="nickInput" class="hud-input" type="text" maxlength="20" placeholder="지형" autocomplete="off" />
+              <button type="button" id="nickSaveBtn" class="hud-btn">저장</button>
+            </div>
+          </div>
+          <div class="field-row field-row--switch">
+            <label class="field-label" for="ttsToggle">음성으로 읽어 주기 (TTS · ko-KR)</label>
+            <button type="button" id="ttsToggle" class="switch is-on" role="switch" aria-checked="true" aria-label="음성 읽기 켜기/끄기"><span class="switch-knob"></span></button>
+          </div>
+          <p id="ttsHint" class="hint-line">켜짐 · 답변을 한국어(ko-KR) 음성으로 읽어 드려요.</p>
+          <div class="field-row">
+            <div class="range-row">
+              <label class="field-label" for="ttsRateRange">음성 속도</label>
+              <input id="ttsRateRange" type="range" min="0.8" max="1.4" step="0.05" value="1" aria-label="음성 속도 0.8에서 1.4배" />
+              <span id="ttsRateVal" class="range-val">1.00x</span>
+            </div>
+            <div class="range-row">
+              <label class="field-label" for="ttsPitchRange">음높이</label>
+              <input id="ttsPitchRange" type="range" min="0.7" max="1.4" step="0.05" value="1" aria-label="음높이 0.7에서 1.4" />
+              <span id="ttsPitchVal" class="range-val">1.00</span>
+            </div>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="ttsVoiceSelect">한국어 보이스</label>
+            <select id="ttsVoiceSelect" class="hud-select" aria-label="한국어 보이스 선택">
+              <option value="">자동 (한국어 우선)</option>
+            </select>
+          </div>
+          <div class="field-row field-row--switch">
+            <label class="field-label" for="sfxToggle">효과음 (띠링 · 부팅 Web Audio)</label>
+            <button type="button" id="sfxToggle" class="switch is-on" role="switch" aria-checked="true" aria-label="효과음 켜기/끄기"><span class="switch-knob"></span></button>
+          </div>
+          <p id="voiceHint" class="hint-line">속도·음높이·보이스를 바꾸면 다음 답변부터 바로 적용돼요. 효과음은 TTS가 안 나오는 웹뷰에서도 들려요.</p>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>📱 홈 화면 앱 설치 (PWA)</h2><span id="pwaBadge" class="card-badge">대기</span></header>
+          <p id="pwaHint" class="hint-line">크롬 주소로 열면 진짜 앱처럼 설치·마이크 사용 가능</p>
+          <button type="button" id="pwaInstallBtn" class="hud-btn" hidden>📲 홈 화면에 앱 설치</button>
+          <p id="pwaMsg" class="hint-line" role="status"></p>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>🎭 자비스 성격 모드</h2><span id="personaBadge" class="card-badge">표준</span></header>
+          <div id="personaButtons" class="persona-grid">
+            <button type="button" class="persona-btn is-active" data-persona="standard" aria-pressed="true">🤖 표준<small>정중한 아이언맨 비서</small></button>
+            <button type="button" class="persona-btn" data-persona="coach" aria-pressed="false">🔥 코치<small>공부 열정 뿜뿜</small></button>
+            <button type="button" class="persona-btn" data-persona="hacker" aria-pressed="false">🕶️ 해커<small>코딩·정보보호 스타일</small></button>
+            <button type="button" class="persona-btn" data-persona="friend" aria-pressed="false">😎 친구<small>반말·친근한 톤</small></button>
+          </div>
+          <p id="personaHint" class="hint-line">명령: "모드 코치" · "모드 해커" · "모드 친구" · "모드 표준"</p>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>⏱ 집중 타이머</h2></header>
+          <div class="preset-row">
+            <button type="button" id="preset10" class="preset-btn" data-min="10"><strong>10</strong><span>분</span></button>
+            <button type="button" id="preset25" class="preset-btn" data-min="25"><strong>25</strong><span>분</span></button>
+            <button type="button" id="preset40" class="preset-btn" data-min="40"><strong>40</strong><span>분</span></button>
+          </div>
+          <div class="field-inline">
+            <span id="timerLive" class="timer-live">대기 중</span>
+            <button type="button" id="timerStopBtn" class="hud-btn hud-btn--ghost">중지</button>
+          </div>
+          <p class="hint-line">현재 프리셋: <span id="presetCurrent">25</span>분 · "타이머"라고만 쳐도 프리셋으로 시작해요.</p>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>🔐 미니 암호 도구</h2></header>
+          <div class="field-inline">
+            <select id="cipherMode" class="hud-select" aria-label="암호 방식">
+              <option value="caesar-enc">시저 암호화 (+3칸)</option>
+              <option value="caesar-dec">시저 복호화 (-3칸)</option>
+              <option value="b64-enc">Base64 인코딩</option>
+              <option value="b64-dec">Base64 디코딩</option>
+            </select>
+            <button type="button" id="cipherRun" class="hud-btn">실행</button>
+          </div>
+          <textarea id="cipherInput" class="hud-textarea" rows="3" placeholder="암호화하거나 복호화할 문장을 적어 주세요"></textarea>
+          <textarea id="cipherOut" class="hud-textarea hud-textarea--out" rows="3" readonly placeholder="결과가 여기에 나와요 (길게 눌러 선택)" aria-label="암호 도구 결과"></textarea>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>⚡ 루틴 매크로</h2></header>
+          <div id="routineList" class="item-list"></div>
+          <p class="hint-line">실행: "루틴 공부" · 추가: "루틴 추가 이름 = 명령1; 명령2" · 삭제: "루틴 삭제 이름"</p>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>📊 HUD 통계</h2></header>
+          <div id="gaugeList" class="gauge-list">
+            <div class="gauge-row">
+              <div class="gauge-head"><span class="gauge-label">🧠 IQ 레벨</span><span id="gaugeIqVal" class="gauge-val">Lv.1</span></div>
+              <div class="gauge-track"><div id="gaugeIqFill" class="gauge-fill" style="width:0%"></div></div>
+            </div>
+            <div class="gauge-row">
+              <div class="gauge-head"><span class="gauge-label">📖 학습률</span><span id="gaugeLearnVal" class="gauge-val">0%</span></div>
+              <div class="gauge-track"><div id="gaugeLearnFill" class="gauge-fill" style="width:0%"></div></div>
+            </div>
+            <div class="gauge-row">
+              <div class="gauge-head"><span class="gauge-label">🎯 퀴즈 정답률</span><span id="gaugeQuizVal" class="gauge-val">0%</span></div>
+              <div class="gauge-track"><div id="gaugeQuizFill" class="gauge-fill" style="width:0%"></div></div>
+            </div>
+            <div class="gauge-row">
+              <div class="gauge-head"><span class="gauge-label">🔥 연속 콤보</span><span id="gaugeComboVal" class="gauge-val">0콤보</span></div>
+              <div class="gauge-track"><div id="gaugeComboFill" class="gauge-fill" style="width:0%"></div></div>
+            </div>
+            <div class="gauge-row">
+              <div class="gauge-head"><span class="gauge-label">💾 저장 항목 수</span><span id="gaugeItemsVal" class="gauge-val">0개</span></div>
+              <div class="gauge-track"><div id="gaugeItemsFill" class="gauge-fill" style="width:0%"></div></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="hud-card">
+          <header class="card-head"><h2>💾 JSON 백업</h2></header>
+          <p class="hint-line">기억·할 일·디데이·설정·학습 두뇌를 JSON으로 꺼내 두거나, 붙여 넣어 되돌릴 수 있어요.</p>
+          <textarea id="backupOut" class="hud-textarea hud-textarea--out" rows="5" placeholder="‘백업 만들기’를 누르면 여기에 JSON이 나와요" aria-label="백업 JSON"></textarea>
+          <div class="btn-row">
+            <button type="button" id="backupMake" class="hud-btn">백업 만들기</button>
+            <button type="button" id="backupRestore" class="hud-btn hud-btn--ghost">백업 복원</button>
+          </div>
+          <p id="backupMsg" class="hint-line" role="status"></p>
+        </article>
+
+        <article class="hud-card hud-card--danger">
+          <header class="card-head"><h2>♻️ 전체 초기화</h2></header>
+          <p class="hint-line">기억·할 일·디데이·설정·학습 두뇌·대화 기록을 모두 지워요. 되돌릴 수 없어요.</p>
+          <button type="button" id="resetBtn" class="hud-btn hud-btn--danger" data-armed="0">전체 초기화</button>
+          <p id="resetMsg" class="hint-line" role="status"></p>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ─────────────────────────── 상수 ─────────────────────────── */
+  var KEYS = {
+    memories: 'jarvis_v1_memories',
+    tasks: 'jarvis_v1_tasks',
+    ddays: 'jarvis_v1_ddays',
+    settings: 'jarvis_v1_settings',
+    logs: 'jarvis_v1_logs',
+    brain: 'jarvis_v3_brain'
+  };
+  var PERSONA_ORDER = ['standard', 'coach', 'hacker', 'friend'];
+  var PERSONAS = {
+    standard: { id: 'standard', name: '표준', emoji: '🤖', desc: '정중한 아이언맨 비서' },
+    coach: { id: 'coach', name: '코치', emoji: '🔥', desc: '공부 열정 뿜뿜!' },
+    hacker: { id: 'hacker', name: '해커', emoji: '🕶️', desc: '코딩·정보보호 스타일' },
+    friend: { id: 'friend', name: '친구', emoji: '😎', desc: '반말·친근한 톤' }
+  };
+  var PERSONA_CHEERS = {
+    standard: [
+      '오늘도 한 걸음씩, 아크 리액터는 늘 켜져 있어요. ⚡',
+      '작은 시작이 큰 앱을 만듭니다. 오늘 할 일 하나만 끝내도 충분해요.',
+      '지형님의 코드 한 줄이 내일의 서비스를 바꿉니다. 화이팅!'
+    ],
+    coach: [
+      '지금 이 순간에도 라이벌은 펜을 움직이고 있어요! 25분만 집중해 봐요, {n}님! 🔥',
+      '오늘 배운 한 문제가 시험 날 10점을 만듭니다. 가자, {n}님! 💪',
+      '집중이 안 돼도 괜찮아요. 타이머 한 판만 돌리고 시작해요!'
+    ],
+    hacker: [
+      '버그는 적이 아니라 선생님입니다. 오늘도 한 줄씩 잡아내요, {n}님. 🕶️',
+      '좋은 코드는 짧고, 좋은 보안은 기본부터! 오늘도 시스템은 정상입니다.',
+      '취약점은 허락받은 곳에서만 찾아요. 합법 해킹, 멋진 길입니다.'
+    ],
+    friend: [
+      '야 {n}아, 오늘도 할 만큼 했어! 좀 쉬어도 돼 😎',
+      '지금 한 판만 더 가자! 끝나고 맛난 거 먹자, {n}아.',
+      '어려워도 천천히 하면 돼. 내가 옆에 있을게!' 
+    ]
+  };
+  var SEED_QA = [
+    { id: 'seed:py1', tag: 'Python', q: '파이썬에서 화면에 글자를 출력하는 함수는?', a: 'print() 함수예요. print("안녕")처럼 괄호 안에 글자를 넣어 씁니다.', keys: ['print'] },
+    { id: 'seed:py2', tag: 'Python', q: '파이썬에서 여러 번 반복할 때 쓰는 명령은?', a: 'for 반복문이에요. for i in range(3): 처럼 씁니다.', keys: ['for', '반복문', 'for문'] },
+    { id: 'seed:py3', tag: 'Python', q: '파이썬 리스트에 값을 추가하는 메서드는?', a: 'append()예요. 리스트.append(값)처럼 씁니다.', keys: ['append'] },
+    { id: 'seed:py4', tag: 'Python', q: '파이썬에서 True와 False 두 값만 가지는 자료형은?', a: 'bool(불) 자료형이에요. True, False를 가집니다.', keys: ['bool', '불', '불리언'] },
+    { id: 'seed:py5', tag: 'Python', q: '파이썬에서 함수를 정의할 때 쓰는 키워드는?', a: 'def 키워드예요. def 함수이름(): 처럼 씁니다.', keys: ['def'] },
+    { id: 'seed:html1', tag: 'HTML', q: 'HTML에서 가장 큰 제목을 나타내는 태그는?', a: '<h1> 태그예요. h1이 가장 크고 h6까지 있어요.', keys: ['h1', '<h1>'] },
+    { id: 'seed:html2', tag: 'HTML', q: 'HTML에서 링크를 만들 때 쓰는 태그는?', a: '<a> 태그예요. <a href="주소">처럼 씁니다.', keys: ['a', '<a>', '에이'] },
+    { id: 'seed:html3', tag: 'HTML', q: 'HTML에서 줄바꿈을 할 때 쓰는 태그는?', a: '<br> 태그예요. 닫는 태그가 없어요.', keys: ['br', '<br>'] },
+    { id: 'seed:html4', tag: 'HTML', q: 'HTML 문서의 가장 바깥을 감싸는 기본 뼈대 태그는?', a: '<html> 태그예요. <head>와 <body>를 감쌉니다.', keys: ['html', '<html>'] },
+    { id: 'seed:js1', tag: 'JS', q: '자바스크립트에서 다시 바꿀 수 있는 변수를 선언하는 키워드는?', a: 'let이에요. 바꾸지 못하는 값은 const로 선언해요.', keys: ['let', '렛'] },
+    { id: 'seed:js2', tag: 'JS', q: '자바스크립트에서 경고창을 띄우는 함수는?', a: 'alert 함수예요. 괄호 안에 보여 줄 내용을 넣어 씁니다.', keys: ['alert'] },
+    { id: 'seed:js3', tag: 'JS', q: '자바스크립트에서 값과 타입을 함께 비교하는 같음 연산자는?', a: '=== 연산자예요. ==보다 엄격하게 비교합니다.', keys: ['==='] },
+    { id: 'seed:js4', tag: 'JS', q: '자바스크립트 배열의 길이를 알려 주는 속성은?', a: 'length 속성이에요. 배열.length처럼 씁니다.', keys: ['length'] },
+    { id: 'seed:js5', tag: 'JS', q: '자바스크립트에서 콘솔 창에 값을 출력하는 함수는?', a: 'console.log()예요.', keys: ['console.log', 'log', '콘솔'] },
+    { id: 'seed:sec1', tag: '정보보호', q: '비밀번호로 가장 좋지 않은 것은?', a: '생일·이름·123456처럼 추측하기 쉬운 비밀번호예요. 길고 여러 종류를 섞은 비밀번호와 2단계 인증을 쓰세요.', keys: ['생일', '123456', '이름', '쉬운', '추측', '단순'] },
+    { id: 'seed:sec2', tag: '정보보호', q: '화이트 해커란?', a: '허락받은 대상의 보안 취약점을 찾아 알려 주는 선의의 해커예요.', keys: ['허락', '취약점', '선의', '보안'] },
+    { id: 'seed:sec3', tag: '정보보호', q: '피싱이란?', a: '가짜 사이트나 메일로 개인정보·비밀번호를 속여 빼내는 사기예요.', keys: ['가짜', '속', '빼내', '낚', '사기', '메일'] },
+    { id: 'seed:sec4', tag: '정보보호', q: '2단계 인증이란?', a: '비밀번호 외에 휴대폰 코드 같은 두 번째 확인을 한 번 더 하는 보안 장치예요.', keys: ['두 번', '두번', '2차', '코드', '휴대폰', '2단계'] },
+    { id: 'seed:sec5', tag: '정보보호', q: '비밀번호를 안전하게 보관하는 방법은?', a: '비밀번호 관리 프로그램을 쓰고, 사이트마다 다른 비밀번호를 쓰는 것이 좋아요.', keys: ['관리', '다른', '다르', '프로그램', '매니저'] },
+    { id: 'seed:sec6', tag: '정보보호', q: '공용 와이파이에서 조심해야 할 것은?', a: '로그인·결제를 피하고, 꼭 필요하면 VPN을 쓰세요. 해킹에 노출될 수 있어요.', keys: ['vpn', '로그인', '결제', '피하', '조심'] }
+  ];
+  var BRAIN_SEED_VERSION = 1;
+  var BUILTIN_ROUTINES = [
+    { id: 'builtin_study', name: '공부', desc: '브리핑 → 타이머 25분 → 응원', steps: ['오늘 브리핑', '타이머 25분', '응원'] },
+    { id: 'builtin_morning', name: '아침', desc: '시간 → 브리핑 → 할 일 → 디데이', steps: ['지금 몇 시', '오늘 브리핑', '할 일', '디데이'] },
+    { id: 'builtin_security', name: '보안', desc: '오늘 암호화 데모 → 정보보호 팁', steps: ['암호화 JARVIS', '보안 팁'] }
+  ];
+  var SECURITY_TIPS = [
+    '비밀번호는 사이트마다 다르게, 12자 이상으로 만들어요. 같은 비밀번호를 쓰면 하나가 털릴 때 전부 위험해져요.',
+    '2단계 인증(2FA)을 켜 두면 비밀번호가 새어도 로그인을 막을 수 있어요.',
+    '출처가 수상한 링크·첨부파일은 열지 말고, 공식 앱이나 주소를 직접 입력해 확인하세요.',
+    '공용 와이파이에서는 로그인·결제를 피하고, 꼭 필요하면 VPN을 쓰세요.',
+    '비밀번호를 메모나 채팅으로 남기지 말고 비밀번호 관리 프로그램을 쓰세요.',
+    '프로그램과 운영체제 업데이트는 보안 구멍을 막는 가장 쉬운 방법이에요.',
+    '해킹 실습은 반드시 허락받은 곳(내 PC, 합법 문제 사이트)에서만 하세요. 허락 없는 침입은 범죄예요.',
+    '화이트 해커는 취약점을 찾으면 비밀을 지키고 책임 있게 알려요.'
+  ];
+  var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  var MAX_LOGS = 60;
+  var RING_C = 2 * Math.PI * 104;
+  var SEED_DDAY = { id: 'seed_fireside', label: 'Fireside 해커톤', date: '2027-01-16', ts: 0 };
+  var CHEERS = [
+    '오늘도 한 걸음씩, 아크 리액터는 늘 켜져 있어요. ⚡',
+    '작은 시작이 큰 앱을 만듭니다. 오늘 할 일 하나만 끝내도 충분해요.',
+    '지형님의 코드 한 줄이 내일의 서비스를 바꿉니다. 화이팅!',
+    '집중이 안 될 땐 타이머 25분, 딱 한 판만 돌려 봐요. 🚀',
+    '버그는 적이 아니라 선생님이래요. 하나씩 잡아 가요.',
+    '오늘의 나는 어제의 나보다 한 커밋 앞서 있어요.'
+  ];
+  var JOKES = [
+    '프로그래머가 커피를 마시는 이유는? Java 때문이죠. ☕',
+    '버그가 세상에서 제일 싫은 이유는? 이름부터 버그라서요. 🐛',
+    '와이파이가 끊기면 저는 조용히 오프라인 모드로 전환합니다, 지형님.',
+    '컴퓨터가 추울 때 하는 말은? "윈도우 좀 닫아 줄래?" ❄️',
+    '가장 용감한 숫자는? 0이에요. 아무것도 없으니까요.',
+    '수학 시험을 망친 친구에게 해 주는 말은? "괜찮아, 함수니까 다시 돌아올 수 있어."',
+    '0과 1이 싸우면 누가 이길까요? 둘 다 이진수라서 승부가 안 나요.',
+    '앱을 만들다 잠든 개발자가 꾼 꿈은? 디버깅 없이 배포되는 꿈이래요.'
+  ];
+  var THANKS = [
+    '언제든지요, {n}님. 아크 리액터는 늘 켜져 있어요. ⚡',
+    '천만에요! 다음 명령도 기다리고 있을게요, {n}님.',
+    '도움이 됐다니 기쁩니다, {n}님. 오늘도 함께 갑시다! 🚀'
+  ];
+
+  /* ─────────────────────────── 저장소 ─────────────────────────── */
+  function defaultSettings() {
+    return { nickname: '지형', tts: true, preset: 25, persona: 'standard', ttsRate: 1, ttsPitch: 1, ttsVoice: '', sfx: true };
+  }
+  function clampNum(v, lo, hi, dflt) {
+    var n = Number(v);
+    if (!isFinite(n)) return dflt;
+    if (n < lo) n = lo;
+    if (n > hi) n = hi;
+    return Math.round(n * 100) / 100;
+  }
+  var store = {
+    memories: [],
+    tasks: [],
+    ddays: [],
+    settings: defaultSettings(),
+    logs: [],
+    brain: null,
+    routineDepth: 0,
+    timer: { running: false, endAt: 0, totalMs: 0, remainMs: 0 },
+    listening: false,
+    speaking: false,
+    tab: 'console',
+    micSupported: false,
+    recog: null,
+    timerHandle: null,
+    speakHandle: null,
+    ttsSupported: false,
+    panelsDirty: false,
+    /* Mk.4 런타임 상태 */
+    handsFree: false,
+    handsFreeRestart: null,
+    micBlocked: false,
+    micBannerShown: false,
+    typingHandle: null,
+    installPrompt: null,
+    installReady: false,
+    installed: false
+  };
+  var resetArmedUntil = 0;
+
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function byId(id) { return document.getElementById(id); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function truncate(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function nick() { return store.settings.nickname || '지형'; }
+
+  function readJSON(key) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (raw === null || raw === '') return null;
+      return JSON.parse(raw);
+    } catch (e) { return null; }
+  }
+  function writeJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+  }
+  function saveMemories() { writeJSON(KEYS.memories, store.memories); }
+  function saveTasks() { writeJSON(KEYS.tasks, store.tasks); }
+  function saveDdays() { writeJSON(KEYS.ddays, store.ddays); }
+  function saveSettings() { writeJSON(KEYS.settings, store.settings); }
+
+  function sanitizeMemories(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(isObj).map(function (m) {
+      return { id: String(m.id || newId()), text: String(m.text === undefined ? '' : m.text).slice(0, 300), ts: Number(m.ts) || 0 };
+    }).filter(function (m) { return m.text.trim() !== ''; }).slice(-200);
+  }
+  function sanitizeTasks(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(isObj).map(function (t) {
+      return { id: String(t.id || newId()), text: String(t.text === undefined ? '' : t.text).slice(0, 200), done: !!t.done, ts: Number(t.ts) || 0 };
+    }).filter(function (t) { return t.text.trim() !== ''; }).slice(-200);
+  }
+  function sanitizeDdays(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(isObj).map(function (d) {
+      return { id: String(d.id || newId()), label: String(d.label === undefined ? '' : d.label).slice(0, 40), date: String(d.date || ''), ts: Number(d.ts) || 0 };
+    }).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.label.trim() !== ''; }).slice(-50);
+  }
+
+  /* ─────────────────────────── 학습 두뇌 저장 구조 (Mk.4) ─────────────────────────── */
+  function emptyQuiz() {
+    return { asked: 0, correct: 0, streak: 0, best: 0, mastered: {}, lastId: '' };
+  }
+  function emptyBrain() {
+    return { qa: [], facts: [], routines: [], stats: { taught: 0, hits: 0, autoFacts: 0 }, quiz: emptyQuiz(), lastQuery: '', pendingCorrection: false, pendingQuiz: '', seedVersion: 0 };
+  }
+  function makeSeedItems() {
+    return SEED_QA.map(function (s) {
+      return { id: s.id, q: s.q, a: s.a, keys: s.keys.slice(), tag: s.tag, seed: true, ts: 0 };
+    });
+  }
+  function sanitizeBrain(raw) {
+    var out = emptyBrain();
+    if (!isObj(raw)) return out;
+    if (Array.isArray(raw.qa)) {
+      out.qa = raw.qa.filter(isObj).map(function (item) {
+        var it = {
+          id: String(item.id || newId()),
+          q: String(item.q === undefined ? '' : item.q).trim().slice(0, 300),
+          a: String(item.a === undefined ? '' : item.a).trim().slice(0, 2000),
+          ts: Number(item.ts) || 0
+        };
+        if (item.seed) {
+          it.seed = true;
+          it.tag = String(item.tag || '기본').slice(0, 20);
+          if (Array.isArray(item.keys)) it.keys = item.keys.map(function (k) { return String(k).slice(0, 30); }).slice(0, 8);
+        } else if (item.tag) {
+          it.tag = String(item.tag).slice(0, 20);
+        }
+        return it;
+      }).filter(function (it) { return it.q !== '' && it.a !== ''; }).slice(-400);
+    }
+    if (Array.isArray(raw.facts)) {
+      out.facts = raw.facts.filter(isObj).map(function (f) {
+        return { id: String(f.id || newId()), key: String(f.key === undefined ? '' : f.key).trim().slice(0, 30), value: String(f.value === undefined ? '' : f.value).trim().slice(0, 200), ts: Number(f.ts) || 0 };
+      }).filter(function (f) { return f.key !== '' && f.value !== ''; }).slice(-100);
+    }
+    if (Array.isArray(raw.routines)) {
+      out.routines = raw.routines.filter(isObj).map(function (r) {
+        var steps = Array.isArray(r.steps) ? r.steps.map(function (s) { return String(s || '').trim().slice(0, 120); }).filter(function (s) { return s !== ''; }).slice(0, 8) : [];
+        return { id: String(r.id || newId()), name: String(r.name === undefined ? '' : r.name).trim().slice(0, 20), steps: steps, ts: Number(r.ts) || 0 };
+      }).filter(function (r) { return r.name !== '' && r.steps.length > 0; }).slice(-50);
+    }
+    if (isObj(raw.stats)) {
+      out.stats = {
+        taught: Math.max(0, Number(raw.stats.taught) || 0),
+        hits: Math.max(0, Number(raw.stats.hits) || 0),
+        autoFacts: Math.max(0, Number(raw.stats.autoFacts) || 0)
+      };
+    }
+    if (isObj(raw.quiz)) {
+      var q = raw.quiz;
+      out.quiz = emptyQuiz();
+      out.quiz.asked = Math.max(0, Number(q.asked) || 0);
+      out.quiz.correct = Math.min(out.quiz.asked, Math.max(0, Number(q.correct) || 0));
+      out.quiz.streak = Math.max(0, Number(q.streak) || 0);
+      out.quiz.best = Math.max(0, Number(q.best) || 0);
+      out.quiz.lastId = String(q.lastId || '');
+      if (isObj(q.mastered)) {
+        for (var mk in q.mastered) {
+          if (Object.prototype.hasOwnProperty.call(q.mastered, mk) && Number(q.mastered[mk]) > 0) out.quiz.mastered[String(mk)] = Number(q.mastered[mk]) || 1;
+        }
+      }
+    }
+    out.lastQuery = String(raw.lastQuery === undefined ? '' : raw.lastQuery).slice(0, 300);
+    out.pendingCorrection = !!raw.pendingCorrection;
+    out.pendingQuiz = String(raw.pendingQuiz || '').slice(0, 80);
+    out.seedVersion = Number(raw.seedVersion) || 0;
+    return out;
+  }
+  function ensureSeeds(brain) {
+    if (!brain || Number(brain.seedVersion) >= BRAIN_SEED_VERSION) return brain;
+    var seen = {};
+    for (var i = 0; i < brain.qa.length; i++) seen[brain.qa[i].id] = true;
+    var seeds = makeSeedItems().filter(function (s) { return !seen[s.id]; });
+    brain.qa = seeds.concat(brain.qa);
+    brain.seedVersion = BRAIN_SEED_VERSION;
+    return brain;
+  }
+  function saveBrain() { writeJSON(KEYS.brain, store.brain); }
+
+  function loadState() {
+    var mem = readJSON(KEYS.memories);
+    if (Array.isArray(mem)) store.memories = sanitizeMemories(mem);
+    var tk = readJSON(KEYS.tasks);
+    if (Array.isArray(tk)) store.tasks = sanitizeTasks(tk);
+    var dd = readJSON(KEYS.ddays);
+    if (Array.isArray(dd)) store.ddays = sanitizeDdays(dd);
+    else store.ddays = [{ id: SEED_DDAY.id, label: SEED_DDAY.label, date: SEED_DDAY.date, ts: 0 }];
+    var st = readJSON(KEYS.settings);
+    if (isObj(st)) {
+      store.settings = {
+        nickname: (typeof st.nickname === 'string' && st.nickname.trim()) ? st.nickname.trim().slice(0, 20) : '지형',
+        tts: st.tts !== false,
+        preset: [10, 25, 40].indexOf(Number(st.preset)) >= 0 ? Number(st.preset) : 25,
+        persona: PERSONA_ORDER.indexOf(st.persona) >= 0 ? st.persona : 'standard',
+        ttsRate: clampNum(st.ttsRate === undefined ? 1 : st.ttsRate, 0.8, 1.4, 1),
+        ttsPitch: clampNum(st.ttsPitch === undefined ? 1 : st.ttsPitch, 0.7, 1.4, 1),
+        ttsVoice: typeof st.ttsVoice === 'string' ? st.ttsVoice.trim().slice(0, 120) : '',
+        sfx: st.sfx !== false
+      };
+    }
+    store.brain = ensureSeeds(sanitizeBrain(readJSON(KEYS.brain)));
+    var lg = readJSON(KEYS.logs);
+    if (Array.isArray(lg)) {
+      store.logs = lg.filter(isObj).map(function (l) {
+        return { role: l.role === 'user' ? 'user' : (l.role === 'system' ? 'system' : 'jarvis'), text: String(l.text === undefined ? '' : l.text), ts: Number(l.ts) || 0 };
+      }).filter(function (l) { return l.text !== ''; }).slice(-MAX_LOGS);
+    }
+  }
+
+  /* ─────────────────────────── 날짜·시간 ─────────────────────────── */
+  function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  function dateKoLong(d) { return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + WEEKDAYS[d.getDay()] + ')'; }
+  function dateKoSpeech(d) { return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WEEKDAYS[d.getDay()] + '요일'; }
+  function timeKo12(d) {
+    var h = d.getHours();
+    var ap = h < 12 ? '오전' : '오후';
+    var hh = h % 12;
+    if (hh === 0) hh = 12;
+    return ap + ' ' + hh + '시 ' + d.getMinutes() + '분';
+  }
+  function timeHms(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+  function partOfDay(d) { var h = d.getHours(); return h < 6 ? '늦은 밤' : (h < 12 ? '아침' : (h < 18 ? '오후' : '저녁')); }
+  function parseYmd(y, m, d) {
+    y = Number(y); m = Number(m); d = Number(d);
+    if (!(y >= 1900 && y <= 2200) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return null;
+    var dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return y + '-' + pad2(m) + '-' + pad2(d);
+  }
+  function diffDays(dateStr) {
+    var p = String(dateStr).split('-');
+    var target = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
+    return Math.round((target - startOfDay(new Date())) / 86400000);
+  }
+  function ddayLabel(dateStr) {
+    var n = diffDays(dateStr);
+    if (n === 0) return 'D-DAY · 오늘이에요!';
+    if (n > 0) return 'D-' + n;
+    return 'D+' + (-n);
+  }
+  function ddaySpeech(dateStr) {
+    var n = diffDays(dateStr);
+    if (n === 0) return '오늘이 디데이입니다';
+    if (n > 0) return '디 ' + n + ' 남았습니다';
+    return '디데이로부터 ' + (-n) + '일 지났습니다';
+  }
+  function nearestDday() {
+    var best = null;
+    var bestScore = Infinity;
+    for (var i = 0; i < store.ddays.length; i++) {
+      var d = store.ddays[i];
+      var n = diffDays(d.date);
+      var score = n >= 0 ? n : 100000 + (-n);
+      if (score < bestScore) { bestScore = score; best = d; }
+    }
+    return best;
+  }
+
+  /* ─────────────────────────── 로그 렌더 ─────────────────────────── */
+  function fmtClock(ts) { var d = new Date(ts || Date.now()); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function logRowHtml(entry) {
+    var who = entry.role === 'user' ? 'YOU' : (entry.role === 'system' ? 'SYS' : 'JARVIS');
+    return '<div class="log-row is-' + entry.role + '"><div class="log-meta"><span class="log-who">' + who + '</span><span class="log-time">' + fmtClock(entry.ts) + '</span></div><div class="log-text">' + esc(entry.text) + '</div></div>';
+  }
+  function scrollLog() {
+    try { var el = byId('logList'); el.scrollTop = el.scrollHeight; } catch (e) {}
+  }
+  function renderLogs() {
+    var html = '';
+    for (var i = 0; i < store.logs.length; i++) html += logRowHtml(store.logs[i]);
+    byId('logList').innerHTML = html;
+    scrollLog();
+  }
+  function appendLogRow(entry) {
+    var el = byId('logList');
+    el.innerHTML = el.innerHTML + logRowHtml(entry);
+    scrollLog();
+  }
+  function pushLog(role, text, persist) {
+    stopTyping();
+    var entry = { role: role, text: String(text), ts: Date.now() };
+    store.logs.push(entry);
+    if (store.logs.length > MAX_LOGS) store.logs = store.logs.slice(-MAX_LOGS);
+    appendLogRow(entry);
+    if (persist !== false) writeJSON(KEYS.logs, store.logs);
+  }
+
+  /* ─────────────────────────── 타이핑 HUD 효과 (Mk.4) ─────────────────────────── */
+  function prefersReducedMotion() {
+    try { return !!(window && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+  }
+  function stopTyping() {
+    if (store.typingHandle) { clearInterval(store.typingHandle); store.typingHandle = null; }
+  }
+  function animateLogRowTyping(text) {
+    stopTyping();
+    if (prefersReducedMotion()) return false;
+    var list = byId('logList');
+    if (!list) return false;
+    var texts = list.querySelectorAll('.log-text');
+    var rows = list.querySelectorAll('.log-row');
+    var node = texts.length ? texts[texts.length - 1] : null;
+    var row = rows.length ? rows[rows.length - 1] : null;
+    if (!node) return false;
+    var full = String(text);
+    if (full.length < 2) return false;
+    node.textContent = '';
+    if (row) row.classList.add('is-typing');
+    var shown = 0;
+    var step = Math.max(1, Math.ceil(full.length / 70));
+    store.typingHandle = setInterval(function () {
+      shown += step;
+      if (shown >= full.length) {
+        node.textContent = full;
+        if (row) row.classList.remove('is-typing');
+        stopTyping();
+        scrollLog();
+        return;
+      }
+      node.textContent = full.slice(0, shown);
+      scrollLog();
+    }, 18);
+    return true;
+  }
+  function pushLogTyped(text) {
+    stopTyping();
+    var entry = { role: 'jarvis', text: String(text), ts: Date.now() };
+    store.logs.push(entry);
+    if (store.logs.length > MAX_LOGS) store.logs = store.logs.slice(-MAX_LOGS);
+    appendLogRow(entry);
+    writeJSON(KEYS.logs, store.logs);
+    animateLogRowTyping(entry.text);
+  }
+
+  /* ─────────────────────────── 리액터 ─────────────────────────── */
+  function refreshReactor() {
+    var r = byId('reactor');
+    if (!r) return;
+    var state = 'idle';
+    if (store.listening) state = 'listening';
+    else if (store.speaking) state = 'speaking';
+    else if (store.timer.running) state = 'timer';
+    r.className = 'reactor is-' + state;
+    r.setAttribute('data-state', state);
+    var label = { idle: '대기 중 · STANDBY', listening: '듣는 중 · LISTENING', speaking: '말하는 중 · SPEAKING', timer: '집중 중 · FOCUS' }[state];
+    var rs = byId('reactorState');
+    if (rs) rs.textContent = label;
+  }
+  function updateProgress() {
+    var p = byId('reactorProgress');
+    if (!p) return;
+    var frac = store.timer.totalMs > 0 ? Math.max(0, Math.min(1, store.timer.remainMs / store.timer.totalMs)) : 0;
+    p.style.strokeDasharray = RING_C.toFixed(1);
+    p.style.strokeDashoffset = (RING_C * (1 - frac)).toFixed(1);
+  }
+
+  /* ─────────────────────────── 타이머 ─────────────────────────── */
+  function fmtRemain(ms) {
+    var total = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    return pad2(m) + ':' + pad2(s);
+  }
+  function fmtRemainSpeech(ms) {
+    var total = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    if (m > 0 && s > 0) return m + '분 ' + s + '초';
+    if (m > 0) return m + '분';
+    return s + '초';
+  }
+  function fmtMins(mins) {
+    if (Math.abs(mins - Math.round(mins)) < 1e-9) return Math.round(mins) + '분';
+    var sec = Math.round(mins * 60);
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    if (m > 0 && s > 0) return m + '분 ' + s + '초';
+    if (m > 0) return m + '분';
+    return s + '초';
+  }
+  function stopTimerInterval() {
+    if (store.timerHandle) { clearInterval(store.timerHandle); store.timerHandle = null; }
+  }
+  function updateTimerUI() {
+    var chip = byId('chipTimer');
+    var rTimer = byId('reactorTimer');
+    var live = byId('timerLive');
+    if (store.timer.running) {
+      var txt = fmtRemain(store.timer.remainMs);
+      if (chip) { chip.hidden = false; chip.textContent = '⏱ ' + txt; }
+      if (rTimer) { rTimer.hidden = false; rTimer.textContent = txt; }
+      updateProgress();
+      if (live) live.textContent = '집중 중 · ' + txt + ' 남음';
+    } else {
+      if (chip) { chip.hidden = true; chip.textContent = ''; }
+      if (rTimer) { rTimer.hidden = true; rTimer.textContent = ''; }
+      if (live) live.textContent = '대기 중';
+    }
+  }
+  function startTimer(minutes) {
+    var mins = Number(minutes);
+    if (!isFinite(mins) || mins <= 0) return ok('⏱ 시간은 1초 이상으로 정해 주세요.');
+    if (mins > 180) mins = 180;
+    var ms = Math.round(mins * 60000);
+    store.timer.running = true;
+    store.timer.totalMs = ms;
+    store.timer.endAt = Date.now() + ms;
+    store.timer.remainMs = ms;
+    stopTimerInterval();
+    store.timerHandle = setInterval(timerTick, 250);
+    updateTimerUI();
+    refreshReactor();
+    var dur = fmtMins(mins);
+    return ok('⏱ 집중 타이머를 ' + dur + (dur.slice(-1) === '초' ? '로' : '으로') + ' 시작합니다. 리액터가 불타오르는 동안 집중해 보세요, ' + nick() + '님!', dur + ' 집중 타이머를 시작합니다. 화이팅!');
+  }
+  function timerTick() {
+    if (!store.timer.running) return;
+    var left = store.timer.endAt - Date.now();
+    if (left <= 0) { finishTimer(); return; }
+    store.timer.remainMs = left;
+    updateTimerUI();
+  }
+  function finishTimer() {
+    stopTimerInterval();
+    store.timer.running = false;
+    store.timer.remainMs = 0;
+    store.timer.totalMs = 0;
+    updateTimerUI();
+    refreshReactor();
+    playChime('done');
+    pushLog('jarvis', '🔔 타이머 종료! ' + nick() + '님, 집중 시간이 끝났어요. 잠깐 스트레칭하고 물 한 잔 마셔요. ⚡', true);
+    speak('타이머 종료! ' + nick() + '님, 집중 시간이 끝났습니다. 잠깐 쉬어 가세요.');
+  }
+  function stopTimerCmd() {
+    if (!store.timer.running) return ok('⏱ 지금은 돌아가는 타이머가 없어요.');
+    var left = fmtRemain(store.timer.remainMs);
+    stopTimerInterval();
+    store.timer.running = false;
+    store.timer.remainMs = 0;
+    store.timer.totalMs = 0;
+    updateTimerUI();
+    refreshReactor();
+    return ok('⏹ 타이머를 중지했어요. (남은 시간 ' + left + '에서 정지)', '타이머를 중지했습니다.');
+  }
+  function timerStatusResult() {
+    if (!store.timer.running) return ok('⏱ 지금은 돌아가는 타이머가 없어요. "타이머 25분"처럼 시작해 보세요.');
+    return ok('⏱ 집중 타이머가 ' + fmtRemain(store.timer.remainMs) + ' 남았어요. 힘내세요, ' + nick() + '님!', '집중 타이머가 ' + fmtRemainSpeech(store.timer.remainMs) + ' 남았습니다.');
+  }
+
+  /* ─────────────────────────── 소리: 완료 알림음 ─────────────────────────── */
+  function playChime(kind) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      var ctx = new AC();
+      var notes = kind === 'done' ? [880, 1108.73, 1318.51, 1760] : [660, 880];
+      var t0 = ctx.currentTime || 0;
+      for (var i = 0; i < notes.length; i++) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = notes[i];
+        var start = t0 + i * 0.16;
+        var end = start + 0.5;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.26, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(end + 0.02);
+      }
+      if (typeof ctx.close === 'function') {
+        setTimeout(function () { try { ctx.close(); } catch (e) {} }, 1600);
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ─────────────────────────── 효과음 SFX (Mk.4 · Web Audio) ─────────────────────────── */
+  function playSfx(kind) {
+    if (!store.settings || !store.settings.sfx) return false;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      var ctx = new AC();
+      var t0 = ctx.currentTime || 0;
+      var boot = kind === 'boot';
+      var notes = boot ? [392, 523.25, 659.25, 880] : [1318.51, 1760];
+      var gap = boot ? 0.09 : 0.07;
+      var len = boot ? 0.2 : 0.13;
+      var peak = boot ? 0.15 : 0.2;
+      for (var i = 0; i < notes.length; i++) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = boot ? 'triangle' : 'sine';
+        osc.frequency.value = notes[i];
+        var start = t0 + i * gap;
+        var end = start + len;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(end + 0.02);
+      }
+      if (typeof ctx.close === 'function') setTimeout(function () { try { ctx.close(); } catch (e) {} }, 1000);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ─────────────────────────── 음성 출력 (TTS) ─────────────────────────── */
+  function detectTts() {
+    store.ttsSupported = !!(window && window.speechSynthesis && typeof window.speechSynthesis.speak === 'function' && getUtterCtor());
+  }
+  function getUtterCtor() {
+    if (typeof SpeechSynthesisUtterance !== 'undefined') return SpeechSynthesisUtterance;
+    if (window && typeof window.SpeechSynthesisUtterance !== 'undefined') return window.SpeechSynthesisUtterance;
+    return null;
+  }
+  function pickKoVoice() {
+    try {
+      var synth = window.speechSynthesis;
+      if (!synth || typeof synth.getVoices !== 'function') return null;
+      var vs = synth.getVoices() || [];
+      for (var i = 0; i < vs.length; i++) {
+        if (vs[i] && /^ko([-_]|$)/i.test(vs[i].lang || '')) return vs[i];
+      }
+    } catch (e) {}
+    return null;
+  }
+  function koVoices() {
+    var out = [];
+    try {
+      var synth = window.speechSynthesis;
+      if (!synth || typeof synth.getVoices !== 'function') return out;
+      var vs = synth.getVoices() || [];
+      for (var i = 0; i < vs.length; i++) {
+        if (vs[i] && /^ko([-_]|$)/i.test(vs[i].lang || '')) out.push(vs[i]);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function pickConfiguredVoice() {
+    var want = String((store.settings && store.settings.ttsVoice) || '');
+    var ko = koVoices();
+    if (want) {
+      for (var i = 0; i < ko.length; i++) { if (String(ko[i].name || '') === want) return ko[i]; }
+      try {
+        var all = (window.speechSynthesis && typeof window.speechSynthesis.getVoices === 'function') ? (window.speechSynthesis.getVoices() || []) : [];
+        for (var j = 0; j < all.length; j++) { if (all[j] && String(all[j].name || '') === want) return all[j]; }
+      } catch (e) {}
+    }
+    return ko.length ? ko[0] : null;
+  }
+  function speechClean(text) {
+    var s = String(text === null || text === undefined ? '' : text);
+    s = s.replace(/[\uD800-\uDFFF\u2190-\u21FF\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\uFE0F]/g, ' ');
+    s = s.replace(/[·•▶⏱⏹☐☑✕⚡✅❌♻️]/g, ' ');
+    s = s.replace(/\s+/g, ' ').trim();
+    if (s.length > 280) s = s.slice(0, 280) + '…';
+    return s;
+  }
+  function markSpeechDone() {
+    if (store.speakHandle) { clearTimeout(store.speakHandle); store.speakHandle = null; }
+    if (store.speaking) { store.speaking = false; refreshReactor(); }
+    if (store.handsFree && !store.micBlocked) scheduleHandsFreeNext(350);
+  }
+  function speak(text) {
+    if (!store.settings.tts) return false;
+    var Utter = getUtterCtor();
+    var synth = window && window.speechSynthesis;
+    if (!Utter || !synth || typeof synth.speak !== 'function') return false;
+    var clean = speechClean(text);
+    if (!clean) return false;
+    try {
+      if (typeof synth.cancel === 'function') synth.cancel();
+      var u = new Utter(clean);
+      u.lang = 'ko-KR';
+      var v = pickConfiguredVoice();
+      if (v) { try { u.voice = v; } catch (e) {} }
+      var rate = clampNum(store.settings.ttsRate, 0.8, 1.4, 1);
+      u.rate = rate;
+      u.pitch = clampNum(store.settings.ttsPitch, 0.7, 1.4, 1);
+      u.onstart = function () { store.speaking = true; refreshReactor(); };
+      u.onend = function () { markSpeechDone(); };
+      u.onerror = function () { markSpeechDone(); };
+      store.speaking = true;
+      refreshReactor();
+      synth.speak(u);
+      if (store.speakHandle) clearTimeout(store.speakHandle);
+      store.speakHandle = setTimeout(function () { if (store.speaking) markSpeechDone(); }, Math.min(24000, 3000 + clean.length * 110 / rate));
+      return true;
+    } catch (e) {
+      store.speaking = false;
+      refreshReactor();
+      return false;
+    }
+  }
+  function updateSoundChips() {
+    var t = byId('chipTts');
+    if (t) {
+      if (!store.ttsSupported) t.textContent = '🔇 TTS 미지원';
+      else t.textContent = store.settings.tts ? '🔊 TTS ON' : '🔇 TTS OFF';
+      t.classList.toggle('is-off', !store.ttsSupported || !store.settings.tts);
+    }
+  }
+  function updateDataChip() {
+    var c = byId('chipData');
+    if (!c) return;
+    var remain = store.tasks.filter(function (t) { return !t.done; }).length;
+    c.textContent = '🧠 ' + store.memories.length + ' · 📋 ' + remain;
+  }
+
+  /* ─────────────────────────── PWA 홈 화면 앱 설치 (Mk.4) ─────────────────────────── */
+  function isStandalonePwa() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || (navigator && navigator.standalone === true);
+    } catch (e) { return false; }
+  }
+  function isPwaWebContext() {
+    try {
+      var p = String(location.protocol || '');
+      if (p !== 'https:' && p !== 'http:') return false;
+      var h = String(location.hostname || '');
+      return /(^|\.)github\.io$/i.test(h) || h === 'localhost' || h === '127.0.0.1';
+    } catch (e) { return false; }
+  }
+  function pwaContext() {
+    if (isStandalonePwa()) return 'standalone';
+    if (store.installed) return 'installed';
+    if (store.installReady) return 'installable';
+    if (!isPwaWebContext()) return 'webview';
+    return 'browser';
+  }
+  function pwaHintText() {
+    var ctx = pwaContext();
+    if (ctx === 'standalone') return '✅ 홈 화면 앱으로 실행 중이에요. 마이크와 오프라인 캐시가 진짜 앱처럼 동작해요.';
+    if (ctx === 'installed') return '🎉 설치 완료! 홈 화면의 JARVIS 아이콘을 눌러 진짜 앱처럼 열 수 있어요.';
+    if (ctx === 'installable') return '설치 버튼을 누르면 크롬 설치 창이 떠요. 설치하면 홈 화면 아이콘으로 열리고 마이크도 바로 써요.';
+    if (ctx === 'webview') return '지금은 피클 앱·파일 화면이에요. 크롬 주소로 열면 진짜 앱처럼 설치·마이크 사용 가능! (홈 화면에 JARVIS 아이콘이 생겨요)';
+    return '크롬 주소로 열면 진짜 앱처럼 설치·마이크 사용 가능! 주소창 메뉴 ⋮ → "앱 설치" 또는 "홈 화면에 추가"를 눌러도 돼요.';
+  }
+  function renderPwaUI() {
+    var ctx = pwaContext();
+    var badge = byId('pwaBadge');
+    if (badge) {
+      badge.textContent = (ctx === 'standalone' || ctx === 'installed') ? '설치됨' : (ctx === 'installable' ? '설치 가능' : (ctx === 'webview' ? '크롬에서 열기' : '대기'));
+      badge.classList.toggle('pwa-ready', ctx === 'standalone' || ctx === 'installed' || ctx === 'installable');
+    }
+    var hint = byId('pwaHint');
+    if (hint) hint.textContent = pwaHintText();
+    var btn = byId('pwaInstallBtn');
+    if (btn) {
+      btn.hidden = ctx !== 'installable';
+      btn.textContent = '📲 홈 화면에 앱 설치';
+    }
+    var chip = byId('chipInstall');
+    if (chip) {
+      chip.hidden = ctx !== 'installable';
+      chip.textContent = '📲 앱 설치 가능';
+    }
+  }
+  function onBeforeInstallPrompt(ev) {
+    try { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (e) {}
+    store.installPrompt = ev;
+    store.installReady = true;
+    renderPwaUI();
+  }
+  function onAppInstalled() {
+    store.installPrompt = null;
+    store.installReady = false;
+    store.installed = true;
+    renderPwaUI();
+    var msg = byId('pwaMsg');
+    if (msg) msg.textContent = '🎉 JARVIS Mk.4가 홈 화면에 설치됐어요! 이제 아이콘을 눌러 진짜 앱처럼 열 수 있어요.';
+    pushLog('system', '🎉 홈 화면에 JARVIS Mk.4 앱을 설치했어요. 이제 아이콘을 눌러 진짜 앱처럼 열 수 있어요.', true);
+  }
+  function onPwaInstallClick() {
+    var msg = byId('pwaMsg');
+    var ev = store.installPrompt;
+    if (!ev || typeof ev.prompt !== 'function') {
+      if (msg) msg.textContent = pwaHintText();
+      return false;
+    }
+    try {
+      if (typeof ev.prompt === 'function') ev.prompt();
+      var choice = ev.userChoice;
+      store.installPrompt = null;
+      store.installReady = false;
+      renderPwaUI();
+      if (msg) msg.textContent = '설치 창을 띄웠어요. 크롬 창에서 "설치"를 눌러 주세요.';
+      if (choice && typeof choice.then === 'function') {
+        choice.then(function (c) {
+          var m = byId('pwaMsg');
+          if (!m) return;
+          m.textContent = (c && c.outcome === 'accepted') ? '📲 설치를 시작했어요! 홈 화면의 JARVIS 아이콘을 눌러 보세요.' : '설치를 취소했어요. 언제든 다시 시도할 수 있어요.';
+        }).catch(function () {});
+      }
+      return true;
+    } catch (e) {
+      if (msg) msg.textContent = '설치 창을 열지 못했어요. 크롬 메뉴 ⋮ → "앱 설치"를 눌러 주세요.';
+      return false;
+    }
+  }
+  function registerJarvisServiceWorker() {
+    try {
+      if (!navigator || !('serviceWorker' in navigator)) return false;
+      if (!isPwaWebContext()) return false;
+      var reg = function () {
+        try { navigator.serviceWorker.register('./sw.js').catch(function () {}); } catch (e) {}
+      };
+      if (document.readyState === 'complete') reg();
+      else window.addEventListener('load', reg);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ─────────────────────────── 음성 입력 (STT) ─────────────────────────── */
+  function setMicVisual(on) {
+    var btn = byId('micBtn');
+    if (!btn) return;
+    btn.classList.toggle('is-listening', !!on);
+    btn.setAttribute('aria-label', on ? '음성 듣는 중 — 눌러서 멈추기' : '음성으로 명령하기');
+  }
+  function updateMicChip() {
+    var chip = byId('chipMic');
+    if (!chip) return;
+    if (!store.micSupported) chip.textContent = '🎙 STT 미지원';
+    else if (store.micBlocked) chip.textContent = '🎙 마이크 잠김';
+    else chip.textContent = '🎙 STT 준비됨';
+  }
+  function initStt() {
+    var SR = (window && (window.SpeechRecognition || window.webkitSpeechRecognition)) || null;
+    var btn = byId('micBtn');
+    if (!SR) {
+      store.micSupported = false;
+      if (btn) btn.classList.add('is-off');
+      if (btn) btn.setAttribute('aria-disabled', 'true');
+      if (btn) btn.setAttribute('aria-label', '이 기기에서는 음성 인식을 지원하지 않아요');
+      updateMicChip();
+      return;
+    }
+    store.micSupported = true;
+    updateMicChip();
+  }
+
+  /* ── Mk.4: not-allowed 스마트 감지 · 1회 안내 배너 ── */
+  var MIC_BLOCK_CODES = { 'not-allowed': 1, 'service-not-allowed': 1 };
+  function showMicBannerOnce() {
+    if (store.micBannerShown) return false;
+    store.micBannerShown = true;
+    var b = byId('micBanner');
+    if (b) b.hidden = false;
+    return true;
+  }
+  function onMicBlocked(code) {
+    store.micBlocked = true;
+    store.handsFree = false;
+    clearHandsFreeRestart();
+    setHandsFreeUI();
+    store.listening = false;
+    setMicVisual(false);
+    var btn = byId('micBtn');
+    if (btn) { btn.classList.add('is-off'); btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-label', '마이크가 잠겨 있어요 — 크롬 주소로 열거나 입력창에 입력'); }
+    updateMicChip();
+    showMicBannerOnce();
+    refreshReactor();
+  }
+
+  /* ── Mk.4: 핸즈프리(연속 대화) 루프 ── */
+  function clearHandsFreeRestart() {
+    if (store.handsFreeRestart) { clearTimeout(store.handsFreeRestart); store.handsFreeRestart = null; }
+  }
+  function setHandsFreeUI() {
+    var btn = byId('handsFreeBtn');
+    if (btn) {
+      btn.classList.toggle('is-on', !!store.handsFree);
+      btn.classList.toggle('is-off', !store.handsFree);
+      btn.setAttribute('aria-checked', store.handsFree ? 'true' : 'false');
+      btn.textContent = store.handsFree ? '🔁 핸즈프리 ON' : '🔁 핸즈프리';
+    }
+    var chip = byId('chipHandsFree');
+    if (chip) chip.hidden = !store.handsFree;
+  }
+  function scheduleHandsFreeNext(delay) {
+    clearHandsFreeRestart();
+    if (!store.handsFree || store.micBlocked || !store.micSupported) return;
+    store.handsFreeRestart = setTimeout(function () {
+      store.handsFreeRestart = null;
+      if (!store.handsFree || store.micBlocked || !store.micSupported) return;
+      if (store.listening || store.recog || store.speaking) return;
+      startListening();
+    }, delay === undefined ? 400 : delay);
+  }
+  function enableHandsFree(deferListen) {
+    store.handsFree = true;
+    setHandsFreeUI();
+    refreshReactor();
+    if (deferListen) {
+      if (!store.speaking && !store.listening && !store.recog) scheduleHandsFreeNext(250);
+      return true;
+    }
+    if (store.speaking) {
+      try { if (window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') window.speechSynthesis.cancel(); } catch (e) {}
+      markSpeechDone();
+    }
+    if (!store.listening && !store.recog) { clearHandsFreeRestart(); startListening(); }
+    return true;
+  }
+  function disableHandsFree() {
+    store.handsFree = false;
+    clearHandsFreeRestart();
+    setHandsFreeUI();
+    if (store.recog) { try { store.recog.stop(); } catch (e) {} }
+    else { store.listening = false; setMicVisual(false); refreshReactor(); }
+  }
+  function toggleHandsFree() {
+    if (store.handsFree) {
+      disableHandsFree();
+      return ok('⏹ 핸즈프리 모드를 껐어요. 마이크 버튼을 누르면 한 번만 듣고, "핸즈프리"라고 하면 다시 켜져요.', '핸즈프리 모드를 껐어요.', true);
+    }
+    if (store.micBlocked) {
+      showMicBannerOnce();
+      return ok('🎙 마이크가 잠겨 있어 핸즈프리를 켤 수 없어요.\n크롬 주소로 열면 마이크와 핸즈프리를 바로 쓸 수 있어요.', '마이크가 잠겨 있어 핸즈프리를 켤 수 없어요. 크롬 주소로 열어 주세요.');
+    }
+    if (!store.micSupported) {
+      return ok('🎙 이 기기(웹뷰)에서는 음성 인식을 지원하지 않아 핸즈프리를 켤 수 없어요.\n크롬 주소로 열면 마이크와 핸즈프리를 바로 쓸 수 있어요.', '이 기기에서는 음성 인식을 지원하지 않습니다. 크롬 주소로 열어 주세요.');
+    }
+    enableHandsFree(true);
+    return ok('🔁 핸즈프리(연속 대화) 모드를 켰어요. 듣기 → 대답 → 다시 듣기가 자동으로 반복돼요.\n멈추려면 마이크 버튼을 다시 누르거나 "핸즈프리 꺼" 또는 "자비스 그만"이라고 말해 주세요.', '핸즈프리 모드를 켰어요. 듣기와 대답을 반복합니다. 멈추려면 핸즈프리 꺼 라고 말해 주세요.', true);
+  }
+  function onHandsFreeBtnClick() {
+    if (store.handsFree) { disableHandsFree(); return; }
+    if (store.micBlocked) { showMicBannerOnce(); return; }
+    if (!store.micSupported) {
+      pushLog('system', '🎙 이 기기에서는 음성 인식을 지원하지 않아 핸즈프리를 켤 수 없어요. 크롬 주소로 열면 마이크와 핸즈프리를 바로 쓸 수 있어요.', true);
+      return;
+    }
+    enableHandsFree(false);
+  }
+
+  function startListening() {
+    if (store.micBlocked) { showMicBannerOnce(); return false; }
+    if (!store.micSupported) {
+      pushLog('system', '🎙 이 기기(웹뷰)에서는 음성 인식을 지원하지 않아요. 아래 입력창에 글자로 입력하면 모든 기능을 그대로 쓸 수 있어요.', true);
+      return false;
+    }
+    if (store.listening || store.recog) return false;
+    clearHandsFreeRestart();
+    try {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      var rec = new SR();
+      rec.lang = 'ko-KR';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.maxAlternatives = 1;
+      rec.onstart = function () { store.listening = true; refreshReactor(); setMicVisual(true); };
+      rec.onresult = function (ev) {
+        var text = '';
+        try { text = ev.results[0][0].transcript || ''; } catch (e) {}
+        if (text) { byId('cmdInput').value = text; handleSubmit(text); }
+      };
+      rec.onerror = function (ev) {
+        var code = ev && ev.error ? ev.error : 'unknown';
+        if (MIC_BLOCK_CODES[code]) { onMicBlocked(code); return; }
+        if (code === 'no-speech' || code === 'aborted') return; // 로그 도배 없이 onend에서 핸즈프리 재시작
+        pushLog('system', '🎙 음성을 듣지 못했어요 (' + code + '). 마이크 권한을 확인하거나 입력창에 직접 입력해 주세요.', true);
+      };
+      rec.onend = function () {
+        store.listening = false;
+        store.recog = null;
+        setMicVisual(false);
+        refreshReactor();
+        if (store.handsFree && !store.micBlocked) scheduleHandsFreeNext(450);
+      };
+      store.recog = rec;
+      rec.start();
+      return true;
+    } catch (e) {
+      var nm = e && e.name ? String(e.name) : '';
+      if (nm === 'NotAllowedError' || /not\s*allowed|permission/i.test(String((e && e.message) || ''))) { onMicBlocked('not-allowed'); return false; }
+      store.listening = false;
+      store.recog = null;
+      refreshReactor();
+      pushLog('system', '🎙 마이크를 켜지 못했어요. 입력창에 직접 입력해 주세요.', true);
+      return false;
+    }
+  }
+  function onMicClick() {
+    if (store.micBlocked) { showMicBannerOnce(); return; }
+    if (!store.micSupported) { startListening(); return; }
+    if (store.listening && store.recog) {
+      if (store.handsFree) { disableHandsFree(); return; }
+      try { store.recog.stop(); } catch (e) {}
+      return;
+    }
+    if (store.handsFree) { disableHandsFree(); return; }
+    startListening();
+  }
+
+  /* ─────────────────────────── 암호 도구 ─────────────────────────── */
+  function caesarShift(text, shift) {
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charCodeAt(i);
+      if (c >= 65 && c <= 90) out += String.fromCharCode(((c - 65 + shift) % 26 + 26) % 26 + 65);
+      else if (c >= 97 && c <= 122) out += String.fromCharCode(((c - 97 + shift) % 26 + 26) % 26 + 97);
+      else out += text.charAt(i);
+    }
+    return out;
+  }
+  function utf8Encode(str) {
+    var bytes = [];
+    for (var i = 0; i < str.length; i++) {
+      var code = str.charCodeAt(i);
+      if (code >= 0xD800 && code <= 0xDBFF && i + 1 < str.length) {
+        var next = str.charCodeAt(i + 1);
+        if (next >= 0xDC00 && next <= 0xDFFF) { code = 0x10000 + ((code - 0xD800) << 10) + (next - 0xDC00); i++; }
+      }
+      if (code < 0x80) bytes.push(code);
+      else if (code < 0x800) { bytes.push(0xC0 | (code >> 6), 0x80 | (code & 63)); }
+      else if (code < 0x10000) { bytes.push(0xE0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63)); }
+      else { bytes.push(0xF0 | (code >> 18), 0x80 | ((code >> 12) & 63), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63)); }
+    }
+    return bytes;
+  }
+  function utf8Decode(bytes) {
+    var out = '';
+    var i = 0;
+    while (i < bytes.length) {
+      var b = bytes[i];
+      if (b < 0x80) { out += String.fromCharCode(b); i++; continue; }
+      var cp, extra;
+      if ((b & 0xE0) === 0xC0) { cp = b & 31; extra = 1; }
+      else if ((b & 0xF0) === 0xE0) { cp = b & 15; extra = 2; }
+      else if ((b & 0xF8) === 0xF0) { cp = b & 7; extra = 3; }
+      else return null;
+      if (i + extra > bytes.length - 1) return null;
+      for (var k = 1; k <= extra; k++) {
+        var nb = bytes[i + k];
+        if ((nb & 0xC0) !== 0x80) return null;
+        cp = (cp << 6) | (nb & 63);
+      }
+      i += extra + 1;
+      if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return null;
+      if (cp < 0x10000) out += String.fromCharCode(cp);
+      else { cp -= 0x10000; out += String.fromCharCode(0xD800 + (cp >> 10), 0xDC00 + (cp & 1023)); }
+    }
+    return out;
+  }
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function b64Encode(str) {
+    var bytes = utf8Encode(str);
+    var out = '';
+    for (var i = 0; i < bytes.length; i += 3) {
+      var a = bytes[i];
+      var b = i + 1 < bytes.length ? bytes[i + 1] : null;
+      var c = i + 2 < bytes.length ? bytes[i + 2] : null;
+      out += B64.charAt(a >> 2);
+      out += B64.charAt(((a & 3) << 4) | (b === null ? 0 : b >> 4));
+      out += b === null ? '=' : B64.charAt(((b & 15) << 2) | (c === null ? 0 : c >> 6));
+      out += c === null ? '=' : B64.charAt(c & 63);
+    }
+    return out;
+  }
+  function b64Decode(str) {
+    var clean = String(str).replace(/\s+/g, '');
+    if (!clean || clean.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) return null;
+    var bytes = [];
+    for (var i = 0; i < clean.length; i += 4) {
+      var c0 = B64.indexOf(clean.charAt(i));
+      var c1 = B64.indexOf(clean.charAt(i + 1));
+      var p2 = clean.charAt(i + 2);
+      var p3 = clean.charAt(i + 3);
+      var c2 = p2 === '=' ? -1 : B64.indexOf(p2);
+      var c3 = p3 === '=' ? -1 : B64.indexOf(p3);
+      if (c0 < 0 || c1 < 0) return null;
+      if (p2 === '=' && p3 !== '=') return null;
+      bytes.push((c0 << 2) | (c1 >> 4));
+      if (c2 >= 0) bytes.push(((c1 & 15) << 4) | (c2 >> 2));
+      if (c2 >= 0 && c3 >= 0) bytes.push(((c2 & 3) << 6) | c3);
+    }
+    var decoded = utf8Decode(bytes);
+    if (decoded === null) return null;
+    if (/[\u0000-\u0008\u000E-\u001F]/.test(decoded)) return null;
+    return decoded;
+  }
+
+  /* ─────────────────────────── 안전한 계산기 ─────────────────────────── */
+  function calcExpr(expr) {
+    var src = String(expr)
+      .replace(/[×xX✕]/g, '*')
+      .replace(/÷/g, '/')
+      .replace(/−/g, '-')
+      .replace(/,/g, '')
+      .replace(/\s+/g, '');
+    if (!src) return { error: '계산할 식이 비어 있어요.' };
+    if (!/^[0-9+\-*/%^().]+$/.test(src)) return { error: '숫자와 + - * / % ^ ( ) 만 사용할 수 있어요.' };
+    var pos = 0;
+    function peek() { return src.charAt(pos); }
+    function fail(msg) { var e = { calcError: msg }; throw e; }
+    function parseNumber() {
+      var start = pos;
+      while (pos < src.length && /[0-9.]/.test(src.charAt(pos))) pos++;
+      if (start === pos) fail('숫자가 빠졌어요.');
+      var token = src.slice(start, pos);
+      if (token === '.' || token.split('.').length > 2) fail('숫자 형식이 올바르지 않아요: ' + token);
+      return Number(token);
+    }
+    function parsePrimary() {
+      var ch = peek();
+      if (ch === '(') {
+        pos++;
+        var v = parseExpr();
+        if (peek() !== ')') fail('닫는 괄호 )가 빠졌어요.');
+        pos++;
+        return v;
+      }
+      return parseNumber();
+    }
+    function parsePower() {
+      var base = parsePrimary();
+      if (peek() === '^') { pos++; return Math.pow(base, parseUnary()); }
+      return base;
+    }
+    function parseUnary() {
+      var ch = peek();
+      if (ch === '+' || ch === '-') { pos++; var v = parseUnary(); return ch === '-' ? -v : v; }
+      return parsePower();
+    }
+    function parseTerm() {
+      var v = parseUnary();
+      while (peek() === '*' || peek() === '/' || peek() === '%') {
+        var op = peek();
+        pos++;
+        var r = parseUnary();
+        if ((op === '/' || op === '%') && r === 0) fail('0으로는 나눌 수 없어요.');
+        if (op === '*') v = v * r;
+        else if (op === '/') v = v / r;
+        else v = v % r;
+      }
+      return v;
+    }
+    function parseExpr() {
+      var v = parseTerm();
+      while (peek() === '+' || peek() === '-') {
+        var op = peek();
+        pos++;
+        var r = parseTerm();
+        v = op === '+' ? v + r : v - r;
+      }
+      return v;
+    }
+    try {
+      var value = parseExpr();
+      if (pos < src.length) fail('식이 올바르지 않아요: ' + src.slice(pos));
+      if (!isFinite(value)) fail('계산 결과가 너무 크거나 정의되지 않았어요.');
+      return { value: value, source: src };
+    } catch (e) {
+      if (e && e.calcError) return { error: e.calcError };
+      return { error: '계산할 수 없는 식이에요.' };
+    }
+  }
+  function formatNumber(v) {
+    if (Math.floor(v) === v && isFinite(v)) {
+      if (Math.abs(v) > 1e15) return v.toExponential(6);
+      return String(v);
+    }
+    var r = Math.round(v * 1e10) / 1e10;
+    if (Math.abs(r) >= 1e15 || (Math.abs(r) > 0 && Math.abs(r) < 1e-6)) return r.toExponential(6);
+    return String(r);
+  }
+
+  /* ─────────────────────────── 데이터 동작 ─────────────────────────── */
+  function ok(text, speakText, dirty) {
+    return { text: text, speak: speakText === undefined ? text : speakText, dirty: !!dirty };
+  }
+  function markDirty() {
+    store.panelsDirty = true;
+    updateDataChip();
+    updateBrainHud();
+    if (store.tab === 'memory') renderMemoryPanel();
+    else if (store.tab === 'tools') renderToolsPanel();
+  }
+
+  function addMemory(text) {
+    text = String(text === null || text === undefined ? '' : text).trim();
+    if (!text) return { error: '무엇을 기억할지 내용이 비어 있어요.' };
+    if (store.memories.length >= 200) return { error: '기억이 200개를 넘었어요. 오래된 기억을 정리해 주세요.' };
+    for (var i = 0; i < store.memories.length; i++) {
+      if (store.memories[i].text === text) return { dup: true, item: store.memories[i] };
+    }
+    var item = { id: newId(), text: text.slice(0, 300), ts: Date.now() };
+    store.memories.push(item);
+    saveMemories();
+    return { item: item };
+  }
+  function rememberResult(text) {
+    var r = addMemory(text);
+    if (r.error) return ok('⚠️ ' + r.error);
+    if (r.dup) return ok('🧠 이미 기억하고 있어요: "' + r.item.text + '"', '이미 기억하고 있습니다.');
+    return ok('🧠 기억했습니다 (' + store.memories.length + '번째): "' + r.item.text + '"\n"기억 보여줘"라고 하면 언제든 꺼내 드릴게요.', '기억했습니다.', true);
+  }
+  function listMemories() {
+    if (!store.memories.length) return ok('🧠 아직 저장된 기억이 없어요.\n"기억해 수학 시험은 45쪽까지"처럼 말해 보세요.', '아직 저장된 기억이 없습니다.');
+    var lines = ['🧠 장기 기억 (' + store.memories.length + '개)'];
+    for (var i = 0; i < store.memories.length; i++) lines.push((i + 1) + '. ' + store.memories[i].text);
+    lines.push('삭제: "메모 삭제 번호" 또는 "메모 삭제 키워드"');
+    return ok(lines.join('\n'), '저장된 기억이 ' + store.memories.length + '개 있습니다. 화면에서 확인하세요.');
+  }
+  function deleteMemory(query) {
+    query = String(query === null || query === undefined ? '' : query).trim();
+    if (!query) return ok('지울 기억의 번호나 키워드를 말해 주세요. 예: 메모 삭제 2');
+    var idx = -1;
+    if (/^\d+$/.test(query)) idx = Number(query) - 1;
+    if (idx >= 0 && idx < store.memories.length) {
+      var removed = store.memories.splice(idx, 1)[0];
+      saveMemories();
+      return ok('🗑 기억에서 삭제했어요: "' + removed.text + '"', '기억에서 삭제했습니다.', true);
+    }
+    if (/^\d+$/.test(query)) return ok('🔍 ' + query + '번 기억은 없어요. 지금 ' + store.memories.length + '개 저장돼 있어요.');
+    var hits = [];
+    for (var i = 0; i < store.memories.length; i++) {
+      if (store.memories[i].text.toLowerCase().indexOf(query.toLowerCase()) >= 0) hits.push(i);
+    }
+    if (!hits.length) return ok('🔍 "' + query + '"에 해당하는 기억을 찾지 못했어요.');
+    if (hits.length > 1) {
+      var parts = [];
+      for (var j = 0; j < hits.length; j++) parts.push((hits[j] + 1) + '. ' + truncate(store.memories[hits[j]].text, 24));
+      return ok('여러 개가 걸려요. 번호로 골라 주세요: ' + parts.join(' / '));
+    }
+    var rem = store.memories.splice(hits[0], 1)[0];
+    saveMemories();
+    return ok('🗑 기억에서 삭제했어요: "' + rem.text + '"', '기억에서 삭제했습니다.', true);
+  }
+
+  function addTask(text) {
+    text = String(text === null || text === undefined ? '' : text).trim();
+    if (!text) return ok('📋 할 일 내용을 함께 말해 주세요. 예: 할 일 추가 수학 45쪽 풀기');
+    if (store.tasks.length >= 200) return ok('📋 할 일이 200개를 넘었어요. 정리해 주세요.');
+    var item = { id: newId(), text: text.slice(0, 200), done: false, ts: Date.now() };
+    store.tasks.push(item);
+    saveTasks();
+    return ok('✅ 할 일을 추가했어요 (' + store.tasks.length + '번): "' + item.text + '"', '할 일을 추가했습니다.', true);
+  }
+  function listTasks() {
+    if (!store.tasks.length) return ok('📋 지금은 할 일이 없어요.\n"할 일 추가 수학 숙제"처럼 말해 보세요.', '할 일이 없습니다.');
+    var done = 0;
+    var remain = 0;
+    for (var i = 0; i < store.tasks.length; i++) { if (store.tasks[i].done) done++; else remain++; }
+    var lines = ['📋 할 일 (' + store.tasks.length + '개 · 완료 ' + done + ' · 남음 ' + remain + ')'];
+    for (var j = 0; j < store.tasks.length; j++) {
+      lines.push((j + 1) + '. ' + (store.tasks[j].done ? '☑' : '☐') + ' ' + store.tasks[j].text);
+    }
+    lines.push('완료: "완료 번호" · 삭제: "할 일 삭제 번호"');
+    return ok(lines.join('\n'), '할 일이 모두 ' + store.tasks.length + '개, 남은 일은 ' + remain + '개입니다.');
+  }
+  function completeTaskCmd(n) {
+    if (!store.tasks.length) return ok('📋 할 일이 없어요. "할 일 추가 ..."로 먼저 적어 보세요.');
+    if (!(n >= 1 && n <= store.tasks.length)) return ok('📋 ' + n + '번 할 일은 없어요. 지금 ' + store.tasks.length + '개 있어요. ("할 일"로 목록 확인)');
+    var task = store.tasks[n - 1];
+    if (task.done) return ok('☑ ' + n + '번 "' + task.text + '"은 이미 완료했어요!');
+    task.done = true;
+    saveTasks();
+    var remain = 0;
+    for (var i = 0; i < store.tasks.length; i++) if (!store.tasks[i].done) remain++;
+    var tail = remain === 0 ? '\n🎉 남은 할 일을 모두 끝냈어요! 멋져요, ' + nick() + '님.' : '\n남은 할 일: ' + remain + '개';
+    return ok('✅ 완료! (' + n + '번) "' + task.text + '"' + tail, '완료했습니다. 남은 할 일은 ' + remain + '개입니다.', true);
+  }
+  function deleteTaskCmd(n) {
+    if (!(n >= 1 && n <= store.tasks.length)) return ok('📋 ' + n + '번 할 일은 없어요. ("할 일"로 목록을 확인해 주세요)');
+    var removed = store.tasks.splice(n - 1, 1)[0];
+    saveTasks();
+    return ok('🗑 할 일 삭제: "' + removed.text + '"', '할 일을 삭제했습니다.', true);
+  }
+
+  function addDday(dateStr, label) {
+    label = String(label || '').trim().slice(0, 40) || '기념일';
+    for (var i = 0; i < store.ddays.length; i++) {
+      if (store.ddays[i].label === label && store.ddays[i].date === dateStr) {
+        return ok('📅 이미 같은 디데이가 있어요: ' + label + ' · ' + dateStr + ' (' + ddayLabel(dateStr) + ')');
+      }
+    }
+    if (store.ddays.length >= 50) return ok('📅 디데이는 50개까지 등록할 수 있어요.');
+    store.ddays.push({ id: newId(), label: label, date: dateStr, ts: Date.now() });
+    saveDdays();
+    return ok('📅 디데이 등록: ' + label + ' · ' + dateStr + ' (' + ddayLabel(dateStr) + ')', label + ' 디데이를 등록했습니다. ' + ddaySpeech(dateStr) + '.', true);
+  }
+  function listDdays() {
+    if (!store.ddays.length) return ok('📅 등록된 디데이가 없어요.\n"디데이 2027-01-16 해커톤"처럼 등록해 보세요.', '등록된 디데이가 없습니다.');
+    var lines = ['📅 디데이 (' + store.ddays.length + '개)'];
+    for (var i = 0; i < store.ddays.length; i++) {
+      lines.push((i + 1) + '. ' + store.ddays[i].label + ' — ' + store.ddays[i].date + ' · ' + ddayLabel(store.ddays[i].date));
+    }
+    lines.push('삭제: "디데이 삭제 번호"');
+    return ok(lines.join('\n'), '등록된 디데이가 ' + store.ddays.length + '개 있습니다.');
+  }
+  function deleteDday(query) {
+    query = String(query === null || query === undefined ? '' : query).trim();
+    if (!query) return ok('지울 디데이의 번호나 이름을 말해 주세요. 예: 디데이 삭제 1');
+    var idx = -1;
+    if (/^\d+$/.test(query)) idx = Number(query) - 1;
+    if (idx >= 0 && idx < store.ddays.length) {
+      var removed = store.ddays.splice(idx, 1)[0];
+      saveDdays();
+      return ok('🗑 디데이 삭제: ' + removed.label + ' (' + removed.date + ')', '디데이를 삭제했습니다.', true);
+    }
+    if (/^\d+$/.test(query)) return ok('🔍 ' + query + '번 디데이는 없어요. 지금 ' + store.ddays.length + '개 있어요.');
+    var hits = [];
+    for (var i = 0; i < store.ddays.length; i++) {
+      if (store.ddays[i].label.toLowerCase().indexOf(query.toLowerCase()) >= 0) hits.push(i);
+    }
+    if (!hits.length) return ok('🔍 "' + query + '"에 해당하는 디데이를 찾지 못했어요.');
+    if (hits.length > 1) return ok('여러 개가 걸려요. 번호로 골라 주세요: ' + hits.map(function (k) { return (k + 1) + '. ' + store.ddays[k].label; }).join(' / '));
+    var rem = store.ddays.splice(hits[0], 1)[0];
+    saveDdays();
+    return ok('🗑 디데이 삭제: ' + rem.label + ' (' + rem.date + ')', '디데이를 삭제했습니다.', true);
+  }
+  function ddayRemainResult() {
+    var d = nearestDday();
+    if (!d) return ok('📅 등록된 디데이가 없어요. "디데이 2027-01-16 해커톤"처럼 등록해 보세요.');
+    return ok('📅 ' + d.label + ' — ' + d.date + ' · ' + ddayLabel(d.date), d.label + ', ' + ddaySpeech(d.date) + '.');
+  }
+
+  /* ─────────────────────────── 학습 엔진 (Mk.4) ─────────────────────────── */
+  function normText(s) {
+    return String(s === null || s === undefined ? '' : s).toLowerCase().replace(/[^0-9a-z가-힣]+/g, '');
+  }
+  function tokenizeRaw(s) {
+    return String(s === null || s === undefined ? '' : s).toLowerCase().split(/[^0-9a-z가-힣]+/).filter(function (t) { return t !== ''; });
+  }
+  var KO_SUFFIXES = ['알려주세요', '알려줘', '알려', '뭐예요', '뭐에요', '뭐야', '뭐임', '뭔가요', '뭔지', '뭐지', '누구야', '누구', '어디야', '이란', '란', '에서', '으로', '인가요', '이에요', '예요', '입니다', '이야', '은', '는', '이', '가', '을', '를', '의', '로', '에', '야', '요', '임', '다', '해'];
+  var STOP_WORDS = { '뭐': 1, '뭐야': 1, '뭐지': 1, '뭐냐': 1, '뭐냐고': 1, '뭔가요': 1, '뭔데': 1, '뭔지': 1, '알려줘': 1, '알려주세요': 1, '설명': 1, '설명해': 1, '설명해줘': 1, '해줘': 1, '해주세요': 1, '대해': 1, '대한': 1, '관한': 1, '관해': 1, '이란': 1, '란': 1, '무엇': 1, '무엇인가': 1, '무엇인지': 1, '무엇인가요': 1, '무엇이야': 1, '무슨': 1, '어떤': 1, '그게': 1, '이게': 1, '저게': 1, '그거': 1, '이거': 1, '저거': 1, '좀': 1, '제발': 1, '궁금해': 1, '궁금해요': 1 };
+  function stripKo(tok) {
+    var t = tok;
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = 0; i < KO_SUFFIXES.length; i++) {
+        var suf = KO_SUFFIXES[i];
+        if (t.length > suf.length && t.slice(-suf.length) === suf) { t = t.slice(0, -suf.length); break; }
+      }
+    }
+    return t;
+  }
+  function contentTokens(s) {
+    var raw = tokenizeRaw(s), out = [];
+    for (var i = 0; i < raw.length; i++) {
+      if (STOP_WORDS[raw[i]]) continue;
+      var st = stripKo(raw[i]);
+      if (st && !STOP_WORDS[st]) out.push(st);
+    }
+    return out;
+  }
+  function bigrams(s) {
+    var out = [];
+    if (s.length < 2) { if (s.length === 1) out.push(s); return out; }
+    for (var i = 0; i < s.length - 1; i++) out.push(s.slice(i, i + 2));
+    return out;
+  }
+  function multisetDice(a, b) {
+    if (!a.length || !b.length) return 0;
+    var count = {}, common = 0;
+    for (var i = 0; i < a.length; i++) count[a[i]] = (count[a[i]] || 0) + 1;
+    for (var j = 0; j < b.length; j++) { if (count[b[j]] > 0) { count[b[j]]--; common++; } }
+    return (2 * common) / (a.length + b.length);
+  }
+  function uniqChars(s) {
+    var seen = {}, out = [];
+    for (var i = 0; i < s.length; i++) { if (!seen[s.charAt(i)]) { seen[s.charAt(i)] = 1; out.push(s.charAt(i)); } }
+    return out;
+  }
+  function tokenJaccard(a, b) {
+    if (!a.length || !b.length) return 0;
+    var sa = {}, sb = {}, i, inter = 0, na = 0, nb = 0;
+    for (i = 0; i < a.length; i++) sa[a[i]] = 1;
+    for (i = 0; i < b.length; i++) sb[b[i]] = 1;
+    for (var k in sa) { if (Object.prototype.hasOwnProperty.call(sa, k)) { na++; if (sb[k]) inter++; } }
+    for (var k2 in sb) { if (Object.prototype.hasOwnProperty.call(sb, k2)) nb++; }
+    return inter / (na + nb - inter);
+  }
+  function similarity(a, b) {
+    var na = normText(a), nb = normText(b);
+    if (!na || !nb) return 0;
+    if (na === nb) return 1;
+    var score = 0;
+    var shortN = Math.min(na.length, nb.length), longN = Math.max(na.length, nb.length);
+    if (shortN >= 3 && (na.indexOf(nb) >= 0 || nb.indexOf(na) >= 0)) {
+      score = Math.max(score, 0.72 + 0.25 * (shortN / longN));
+    }
+    var tj = tokenJaccard(contentTokens(a), contentTokens(b));
+    var bigD = multisetDice(bigrams(na), bigrams(nb));
+    var setD = multisetDice(uniqChars(na), uniqChars(nb));
+    score = Math.max(score, 0.5 * bigD + 0.35 * tj + 0.15 * setD);
+    return Math.min(1, score);
+  }
+  var MATCH_THRESHOLD = 0.6;
+
+  function qaKindLabel(it) { return it.seed ? '기본·' + (it.tag || '기본') : '내 지식'; }
+  function qaSeeds(b) { var n = 0; for (var i = 0; i < b.qa.length; i++) if (b.qa[i].seed) n++; return n; }
+  function qaMine(b) { var n = 0; for (var i = 0; i < b.qa.length; i++) if (!b.qa[i].seed) n++; return n; }
+  function learnedCount(b) { return qaMine(b) + b.facts.length; }
+  function brainLevel(b) { return 1 + Math.floor(learnedCount(b) / 3); }
+  function iqProgressPct(b) { return Math.round((learnedCount(b) % 3) / 3 * 100); }
+  function quizRate(b) { return b.quiz.asked > 0 ? Math.round(b.quiz.correct / b.quiz.asked * 100) : 0; }
+  function masteredCount(b) { var n = 0; for (var i = 0; i < b.qa.length; i++) { if (Number(b.quiz.mastered[b.qa[i].id]) > 0) n++; } return n; }
+  function learningRatePct(b) { return b.qa.length ? Math.round(masteredCount(b) / b.qa.length * 100) : 0; }
+  function storedItemCount() {
+    return store.memories.length + store.tasks.length + store.ddays.length + qaMine(store.brain) + store.brain.facts.length + store.brain.routines.length;
+  }
+  function factSummary(b) {
+    if (!b.facts.length) return '';
+    var parts = [];
+    for (var i = 0; i < b.facts.length; i++) parts.push(b.facts[i].key + ': ' + b.facts[i].value);
+    return truncate(parts.join(' · '), 120);
+  }
+
+  function personaId() {
+    var p = store.settings && store.settings.persona;
+    return PERSONAS[p] ? p : 'standard';
+  }
+  function personaInfo(id) { return PERSONAS[id] || PERSONAS.standard; }
+  function personaFromWord(w) {
+    var s = String(w === null || w === undefined ? '' : w).toLowerCase();
+    if (s === '표준' || s === 'standard') return 'standard';
+    if (s === '코치' || s === 'coach') return 'coach';
+    if (s === '해커' || s === 'hacker') return 'hacker';
+    if (s === '친구' || s === 'friend') return 'friend';
+    return 'standard';
+  }
+  function personaCheer(id) {
+    var p = personaInfo(id || personaId());
+    var arr = PERSONA_CHEERS[p.id] || PERSONA_CHEERS.standard;
+    return pick(arr).replace(/\{n\}/g, nick());
+  }
+  function pickByPersona(map) { return map[personaId()] || map.standard; }
+  function teachLead(kind) {
+    if (kind === 'updated') return pickByPersona({
+      standard: '♻️ 아는 질문이에요 — 대답을 새로 고쳤어요.',
+      coach: '♻️ 아는 질문이에요 — 더 좋은 대답으로 새로 고쳤어요! 최고예요!',
+      hacker: '♻️ 아는 질문이에요 — 지식 DB를 새 버전으로 덮어썼어요.',
+      friend: '♻️ 어, 이거 아는 질문이야! 대답을 새로 고쳤어 😎'
+    });
+    return pickByPersona({
+      standard: '🧠 배웠어요!',
+      coach: '🔥 배웠어요! 머리가 한 뼘 더 자랐어요!',
+      hacker: '[LEARNED] 배웠어요. 지식 DB에 저장 완료.',
+      friend: '오~ 배웠어! 고마워 😎'
+    });
+  }
+  function correctionLead() {
+    return pickByPersona({
+      standard: '✅ 고마워요! 바로 다시 배웠어요.',
+      coach: '💪 좋아요! 틀린 건 바로 고치는 게 실력이에요. 다시 배웠어요!',
+      hacker: '[PATCH] 다시 배웠어요. 지식 DB 업데이트 완료.',
+      friend: '아, 미안! 바로 고쳤어 😅 다시 배웠어요!'
+    });
+  }
+  function factLead() {
+    return pickByPersona({
+      standard: '🧠 방금 배웠어요!',
+      coach: '🔥 방금 배웠어요!',
+      hacker: '[AUTO-LEARN] 방금 배웠어요!',
+      friend: '오~ 방금 배웠어요!'
+    });
+  }
+  function unknownFallback(shown) {
+    return pickByPersona({
+      standard: '🤔 아직 몰라요! "' + shown + '"\n"배워 질문 = 대답"으로 가르쳐 주세요. (예: 배워 해커톤 = 청소년 앱 개발 대회)',
+      coach: '💪 아직 몰라요! "' + shown + '"\n"배워 질문 = 대답"으로 가르쳐 주세요. 한 번 배우면 평생 내 것이 돼요! 화이팅!',
+      hacker: '🕶️ 아직 몰라요! "' + shown + '" — 지식베이스에 없는 명령입니다.\n"배워 질문 = 대답"으로 가르쳐 주세요. 다음 질문부터는 처리할게요.',
+      friend: '야, "' + shown + '"는 아직 몰라! 😅\n"배워 질문 = 대답"으로 가르쳐 주세요. 알려주면 바로 외울게!'
+    });
+  }
+  function unknownSpeak() {
+    return pickByPersona({
+      standard: '아직 몰라요. 배워 질문 대답 이라고 가르쳐 주세요.',
+      coach: '아직 몰라요! 배워 질문 대답 이라고 가르쳐 주세요. 같이 배워봐요!',
+      hacker: '아직 몰라요. 배워 질문 대답 이라고 가르쳐 주세요.',
+      friend: '야, 그건 아직 몰라. 배워 질문 대답 이라고 가르쳐 줘!'
+    });
+  }
+
+  function learnQA(q, a) {
+    q = String(q === null || q === undefined ? '' : q).trim();
+    a = String(a === null || a === undefined ? '' : a).trim();
+    if (!q || !a) return { error: '질문과 대답을 모두 적어 주세요.' };
+    q = q.slice(0, 300); a = a.slice(0, 2000);
+    var nq = normText(q);
+    if (!nq) return { error: '질문에 글자가 필요해요.' };
+    var b = store.brain;
+    for (var i = 0; i < b.qa.length; i++) {
+      if (normText(b.qa[i].q) === nq) {
+        var it = b.qa[i];
+        it.q = q; it.a = a; it.ts = Date.now();
+        if (it.seed) { it.seed = false; delete it.keys; it.tag = '내 지식'; it.overridden = true; }
+        b.stats.taught++;
+        saveBrain();
+        return { ok: true, updated: true, item: it };
+      }
+    }
+    if (qaMine(b) >= 300) return { error: '내가 가르친 지식이 300개를 넘었어요. "잊어 번호"로 정리해 주세요.' };
+    var item = { id: newId(), q: q, a: a, ts: Date.now(), tag: '내 지식' };
+    b.qa.push(item);
+    b.stats.taught++;
+    saveBrain();
+    return { ok: true, updated: false, item: item };
+  }
+  function teachResult(q, a) {
+    var r = learnQA(q, a);
+    if (r.error) return ok('⚠️ ' + r.error + '\n형식: 배워 질문 = 대답');
+    var b = store.brain;
+    var lead = teachLead(r.updated ? 'updated' : 'added');
+    var text = lead + (r.updated ? '' : ' (내 지식 ' + qaMine(b) + '개)') + '\nQ: ' + r.item.q + '\nA: ' + r.item.a + '\n\n이제 비슷하게 물어봐도 대답할 수 있어요. (IQ Lv.' + brainLevel(b) + ')';
+    var sp = (r.updated ? '아는 질문의 대답을 새로 고쳤어요. ' : '배웠어요. ') + r.item.q + ' 라고 물으면 ' + r.item.a + ' 라고 대답할게요.';
+    return ok(text, sp, true);
+  }
+  var TEACH_PREFIX = /(?:배워\s*줘|배워|학습\s*해\s*줘|학습\s*해|학습|가르쳐\s*줘|가르쳐|teach)/i;
+  function handleTeach(t) {
+    if (/^(?:배워|배워\s*줘|학습|학습\s*해|학습\s*해\s*줘|가르쳐\s*줘|가르쳐|teach)[\s!.]*$/i.test(t)) {
+      return ok('🧠 이렇게 가르쳐 주세요: "배워 질문 = 대답"\n(예: 배워 해커톤 = 청소년 앱 개발 대회)', '배워 질문 대답 이라고 말해 주세요.');
+    }
+    var m = t.match(/^(?:배워\s*줘|배워|학습\s*해\s*줘|학습\s*해|학습|가르쳐\s*줘|가르쳐|teach)(?:\s+|[:：])(.+)$/i);
+    if (!m) return null;
+    var rest = m[1];
+    var mm = rest.match(/\s*(=>|->|→|⇒|=|:|：)\s*/);
+    if (!mm) return ok('🧠 질문과 대답을 "="로 나눠 주세요.\n형식: 배워 질문 = 대답');
+    var q = rest.slice(0, mm.index).trim();
+    var a = rest.slice(mm.index + mm[0].length).trim();
+    if (!q || !a) return ok('🧠 질문과 대답을 모두 적어 주세요.\n형식: 배워 질문 = 대답');
+    return teachResult(q, a);
+  }
+  function cleanAnswerText(s) {
+    return String(s === null || s === undefined ? '' : s).trim().replace(/^(?:정답은|정답\s*[:：]|답은)\s*/i, '').trim();
+  }
+  function applyCorrection(ans) {
+    var b = store.brain;
+    var lq = b.lastQuery;
+    ans = cleanAnswerText(ans);
+    if (!lq) return ok('🤔 어떤 질문을 고칠지 기억나지 않아요. 질문을 먼저 한 뒤에 "그게 아니라 [정답]"이라고 말해 주세요.');
+    if (!ans) return ok('정답 내용을 함께 말해 주세요. 예: 그게 아니라 서울');
+    var r = learnQA(lq, ans);
+    b.pendingCorrection = false;
+    if (r.error) { saveBrain(); return ok('⚠️ ' + r.error); }
+    saveBrain();
+    var text = correctionLead() + '\nQ: ' + r.item.q + '\n새 대답: ' + r.item.a + '\n\n(IQ Lv.' + brainLevel(b) + ' · 내 지식 ' + qaMine(b) + '개)';
+    return ok(text, '다시 배웠어요. ' + r.item.q + ' 라고 물으면 ' + r.item.a + ' 라고 대답할게요.', true);
+  }
+  function handleCorrection(t) {
+    if (/^(?:틀렸어|틀렸어요|틀렸습니다|틀리셨|아니야|땡)[\s!.]*$/i.test(t)) {
+      if (!store.brain.lastQuery) return ok('🤔 어떤 질문을 고칠지 먼저 질문을 해 주세요.');
+      store.brain.pendingCorrection = true;
+      saveBrain();
+      return ok('😅 아, 제가 틀렸군요! 정답을 알려 주세요.\n"그게 아니라 [정답]"이라고 말하거나, 다음 메시지로 정답만 보내도 바로 배울게요.', '아, 제가 틀렸군요. 정답을 알려 주세요.', true);
+    }
+    var m = t.match(/^(?:그게\s*아니라|그게\s*아니고|그건\s*아니라|그건\s*아니고|다시\s*배워\s*줘|다시\s*배워|아니야\s*[,\uff0c:]?|틀렸어\s*[,\uff0c:]?)\s*(.+)$/i);
+    if (!m) return null;
+    return applyCorrection(m[1]);
+  }
+  function stripEnding(v) {
+    v = String(v === null || v === undefined ? '' : v).trim().replace(/[\s!.,~]+$/, '');
+    var ends = ['이에요', '예요', '입니다', '이야', '이라고', '라고', '이래', '래', '이다', '야', '임'];
+    for (var i = 0; i < ends.length; i++) {
+      var e = ends[i];
+      if (v.length > e.length + 0 && v.slice(-e.length) === e) { v = v.slice(0, -e.length).trim(); break; }
+    }
+    return v.replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+  }
+  function isQuestionLike(v) {
+    v = String(v === null || v === undefined ? '' : v).trim();
+    if (/[?？]\s*$/.test(v)) return true;
+    return /(?:뭐|뭐야|뭐지|뭐임|뭔가요|뭔지|무엇|누구|누구야|어디|어디야|언제|몇|몇살|어떻게|어떤|왜|인가요|일까|할까|될까|있어|없어|알려줘|알려주세요|궁금해|궁금해요)\s*[?!.。~]*$/.test(v);
+  }
+  function setFactDirect(key, value) {
+    key = String(key === null || key === undefined ? '' : key).trim().slice(0, 30);
+    value = stripEnding(value);
+    if (!key || !value) return { error: '항목과 내용을 모두 적어 주세요.' };
+    if (value.length > 200) value = value.slice(0, 200);
+    var b = store.brain;
+    for (var i = 0; i < b.facts.length; i++) {
+      if (b.facts[i].key === key) {
+        b.facts[i].value = value;
+        b.facts[i].ts = Date.now();
+        saveBrain();
+        return { ok: true, updated: true, item: b.facts[i] };
+      }
+    }
+    if (b.facts.length >= 100) return { error: '자동 기억 사실이 100개를 넘었어요.' };
+    var item = { id: newId(), key: key, value: value, ts: Date.now() };
+    b.facts.push(item);
+    b.stats.autoFacts++;
+    saveBrain();
+    return { ok: true, updated: false, item: item };
+  }
+  function recordFact(key, rawValue, multi) {
+    var value = stripEnding(rawValue);
+    if (!value || value.length > 200) return null;
+    if (isQuestionLike(rawValue) || isQuestionLike(value)) return null;
+    var b = store.brain;
+    var existing = null;
+    for (var i = 0; i < b.facts.length; i++) { if (b.facts[i].key === key) { existing = b.facts[i]; break; } }
+    if (existing) {
+      if (multi) {
+        var parts = existing.value.split(/\s*,\s*/);
+        if (parts.indexOf(value) >= 0) return ok('🧠 이미 기억하고 있어요: ' + key + ' → ' + existing.value, '이미 기억하고 있어요.');
+        existing.value = (existing.value + ', ' + value).slice(0, 200);
+      } else {
+        existing.value = value;
+      }
+      existing.ts = Date.now();
+    } else {
+      if (b.facts.length >= 100) return ok('📌 자동 기억 사실이 100개를 넘었어요. "사실 잊어 번호"로 정리해 주세요.');
+      existing = { id: newId(), key: key, value: value, ts: Date.now() };
+      b.facts.push(existing);
+      b.stats.autoFacts++;
+    }
+    saveBrain();
+    var text = factLead() + '\n· ' + key + ': ' + existing.value + '\n\n앞으로 브리핑에서도 기억해 둘게요. (자동 기억 사실 ' + b.facts.length + '개 · IQ Lv.' + brainLevel(b) + ')';
+    var sp = '방금 배웠어요. ' + key + '은 ' + existing.value + '로 기억할게요.';
+    return ok(text, sp, true);
+  }
+  function detectAutoFact(t) {
+    var m;
+    if ((m = t.match(/^(?:나는|난|저는|저|내가)\s+(.+?)\s*(?:을|를)?\s*(?:정말|진짜|아주|많이|엄청|제일|가장)?\s*좋아(?:해|해요|합니다|한다|해)[\s!.~]*$/))) return recordFact('좋아하는 것', m[1], true);
+    if ((m = t.match(/^(?:나는|난|저는|저|내가)\s+(.+?)\s*(?:을|를)?\s*(?:정말|진짜|아주|많이|엄청|제일|가장)?\s*싫어(?:해|해요|합니다|한다|해)[\s!.~]*$/))) return recordFact('싫어하는 것', m[1], true);
+    if ((m = t.match(/^(?:내가|제가)\s*좋아하는\s*(?:건|것은|거는|게)\s+(.+)$/))) return recordFact('좋아하는 것', m[1], true);
+    if ((m = t.match(/^(?:내|제)\s*좋아하는\s*([가-힣]+)\s*(?:은|는|이)?\s+(.+)$/))) return recordFact('좋아하는 ' + m[1], m[2], false);
+    if ((m = t.match(/^(?:내가|제가|내|제)\s*사는\s*곳(?:은|는)?\s+(.+)$/))) return recordFact('사는 곳', m[1], false);
+    if ((m = t.match(/^사는\s*곳(?:은|는)?\s+(.+)$/))) return recordFact('사는 곳', m[1], false);
+    if ((m = t.match(/^(?:나는|난|저는|저|내가)\s+(.+?)\s*(?:에|에서)\s*살아(?:요)?[\s!.~]*$/))) return recordFact('사는 곳', m[1], false);
+    if ((m = t.match(/^(?:내|제)\s*(이름|별명|꿈|목표|취미|생일|나이|학교|학년|반|특기|장래\s*희망)(?:은|는|이)?\s+(.+)$/))) return recordFact(m[1].replace(/\s+/g, ' '), m[2], false);
+    return null;
+  }
+  function listBrain() {
+    var b = store.brain;
+    var lines = [];
+    lines.push('🧠 학습 두뇌 — IQ Lv.' + brainLevel(b) + ' · 학습률 ' + learningRatePct(b) + '%');
+    lines.push('· 내 지식 ' + qaMine(b) + '개 · 기본 지식 ' + qaSeeds(b) + '개 · 자동 사실 ' + b.facts.length + '개');
+    lines.push('· 지식으로 답한 횟수 ' + b.stats.hits + '회 · 퀴즈 정답률 ' + quizRate(b) + '% (' + b.quiz.correct + '/' + b.quiz.asked + ') · 최고 콤보 ' + b.quiz.best);
+    lines.push('');
+    lines.push('📚 지식 (' + b.qa.length + '개)');
+    if (!b.qa.length) lines.push('아직 없어요. "배워 질문 = 대답"으로 가르쳐 주세요.');
+    for (var i = 0; i < b.qa.length; i++) {
+      var it = b.qa[i];
+      var mark = it.seed ? '[기본·' + (it.tag || '기본') + ']' : '[내 지식]';
+      lines.push((i + 1) + '. ' + mark + ' Q: ' + truncate(it.q.replace(/\s+/g, ' '), 44) + ' → A: ' + truncate(it.a.replace(/\s+/g, ' '), 50));
+    }
+    lines.push('');
+    lines.push('📌 자동으로 배운 사실 (' + b.facts.length + '개)');
+    if (!b.facts.length) lines.push('아직 없어요. "내 꿈은 앱 개발자"처럼 말해 보세요.');
+    for (var j = 0; j < b.facts.length; j++) lines.push((j + 1) + '. ' + b.facts[j].key + ': ' + b.facts[j].value);
+    lines.push('');
+    lines.push('지우기: "잊어 번호" · "잊어 질문" · "사실 잊어 번호" · 가르치기: "배워 질문 = 대답"');
+    return ok(lines.join('\n'), 'IQ 레벨 ' + brainLevel(b) + ', 지식 ' + b.qa.length + '개, 자동 사실 ' + b.facts.length + '개를 기억하고 있습니다.');
+  }
+  function forgetResult(query) {
+    query = String(query === null || query === undefined ? '' : query).trim();
+    if (!query) return ok('무엇을 잊을까요? "잊어 번호" 또는 "잊어 키워드"라고 말해 주세요.');
+    var b = store.brain;
+    if (/^\d+$/.test(query)) {
+      var idx = Number(query) - 1;
+      if (idx < 0 || idx >= b.qa.length) return ok('🔍 ' + query + '번 지식은 없어요. 지금 ' + b.qa.length + '개 있어요. ("배운 것"으로 목록 확인)');
+      var rem = b.qa.splice(idx, 1)[0];
+      saveBrain();
+      return ok('🗑 잊었어요: [' + qaKindLabel(rem) + '] ' + rem.q + ' (남은 지식 ' + b.qa.length + '개)', '잊었습니다.', true);
+    }
+    var nq = normText(query), hits = [];
+    for (var i = 0; i < b.qa.length; i++) {
+      if (normText(b.qa[i].q).indexOf(nq) >= 0 || normText(b.qa[i].a).indexOf(nq) >= 0) hits.push(i);
+    }
+    if (hits.length === 1) {
+      var rem2 = b.qa.splice(hits[0], 1)[0];
+      saveBrain();
+      return ok('🗑 잊었어요: [' + qaKindLabel(rem2) + '] ' + rem2.q + ' (남은 지식 ' + b.qa.length + '개)', '잊었습니다.', true);
+    }
+    if (hits.length > 1) {
+      var parts = [];
+      for (var k = 0; k < hits.length && k < 8; k++) parts.push((hits[k] + 1) + '. ' + truncate(b.qa[hits[k]].q, 24));
+      return ok('여러 개가 걸려요. 번호로 골라 주세요: ' + parts.join(' / ') + (hits.length > 8 ? ' …외 ' + (hits.length - 8) + '개' : ''));
+    }
+    for (var f = 0; f < b.facts.length; f++) {
+      if (normText(b.facts[f].key).indexOf(nq) >= 0 || normText(b.facts[f].value).indexOf(nq) >= 0) {
+        var rf = b.facts.splice(f, 1)[0];
+        saveBrain();
+        return ok('🗑 자동 기억 사실에서 잊었어요: ' + rf.key + ': ' + rf.value, '잊었습니다.', true);
+      }
+    }
+    return ok('🔍 "' + query + '"에 해당하는 지식을 찾지 못했어요.');
+  }
+  function forgetFactResult(query) {
+    query = String(query === null || query === undefined ? '' : query).trim();
+    if (!query) return ok('지울 사실의 번호나 항목을 말해 주세요. 예: 사실 잊어 1');
+    var b = store.brain;
+    if (/^\d+$/.test(query)) {
+      var idx = Number(query) - 1;
+      if (idx < 0 || idx >= b.facts.length) return ok('🔍 ' + query + '번 자동 기억 사실은 없어요. 지금 ' + b.facts.length + '개 있어요.');
+      var rem = b.facts.splice(idx, 1)[0];
+      saveBrain();
+      return ok('🗑 자동 기억 사실 삭제: ' + rem.key + ': ' + rem.value, '사실을 잊었습니다.', true);
+    }
+    var nq = normText(query), hits = [];
+    for (var i = 0; i < b.facts.length; i++) {
+      if (normText(b.facts[i].key).indexOf(nq) >= 0 || normText(b.facts[i].value).indexOf(nq) >= 0) hits.push(i);
+    }
+    if (!hits.length) return ok('🔍 "' + query + '"에 해당하는 자동 기억 사실을 찾지 못했어요.');
+    if (hits.length > 1) return ok('여러 개가 걸려요. 번호로 골라 주세요: ' + hits.map(function (k) { return (k + 1) + '. ' + b.facts[k].key; }).join(' / '));
+    var rf = b.facts.splice(hits[0], 1)[0];
+    saveBrain();
+    return ok('🗑 자동 기억 사실 삭제: ' + rf.key + ': ' + rf.value, '사실을 잊었습니다.', true);
+  }
+  function findBrainMatch(query) {
+    var b = store.brain;
+    var best = null, bestScore = 0;
+    for (var i = 0; i < b.qa.length; i++) {
+      var sc = similarity(query, b.qa[i].q);
+      if (sc > bestScore) { bestScore = sc; best = b.qa[i]; }
+    }
+    if (best && bestScore >= MATCH_THRESHOLD) return { item: best, score: bestScore };
+    return null;
+  }
+  function answerFromBrain(t) {
+    var hit = findBrainMatch(t);
+    if (!hit) return null;
+    var b = store.brain;
+    b.stats.hits++;
+    saveBrain();
+    var pct = Math.round(hit.score * 100);
+    var mark = hit.item.seed ? '📚 기본 지식으로 답했어요' : '🧠 배운 지식으로 답했어요';
+    var text = hit.item.a + '\n\n' + mark + ' (유사도 ' + pct + '% · Q: ' + truncate(hit.item.q, 50) + ') · 지식으로 답한 횟수 ' + b.stats.hits + '회';
+    return ok(text, hit.item.a, true);
+  }
+  function listMatchDebug(t) { var hit = findBrainMatch(t); return hit ? hit.item.q + ' (' + Math.round(hit.score * 100) + '%)' : 'no match'; }
+
+  /* ─────────────────────────── 성격 모드 · 루틴 · 퀴즈 (Mk.4 풀업그레이드) ─────────────────────────── */
+  function personaSample(id) {
+    return pickByPersonaId(id, {
+      standard: '안녕하세요, ' + nick() + '님. JARVIS Mk.4 온라인입니다. ⚡',
+      coach: '안녕하세요, ' + nick() + '님! 코치 모드 가동! 오늘도 화이팅! 🔥',
+      hacker: '접속 완료, ' + nick() + '님. 해커 모드 온라인. 🕶️',
+      friend: '야, ' + nick() + '아! 나 왔어 😎'
+    });
+  }
+  function pickByPersonaId(id, map) { return map[id] || map.standard; }
+  function setPersona(id) {
+    if (PERSONA_ORDER.indexOf(id) < 0) return null;
+    store.settings.persona = id;
+    saveSettings();
+    updateBrainHud();
+    var p = personaInfo(id);
+    updateSoundChips();
+    if (store.tab === 'tools') renderToolsPanel();
+    var ro = id === 'standard' ? '으로' : '로';
+    var text = '🎭 자비스 모드를 "' + p.name + '"' + ro + ' 바꿨어요. ' + p.emoji + ' ' + p.desc + '\n인사 예시: ' + personaSample(id);
+    return ok(text, '자비스 모드를 ' + p.name + ro + ' 바꿨어요.', true);
+  }
+
+  function allRoutines() {
+    var out = [];
+    for (var i = 0; i < BUILTIN_ROUTINES.length; i++) out.push({ id: BUILTIN_ROUTINES[i].id, name: BUILTIN_ROUTINES[i].name, desc: BUILTIN_ROUTINES[i].desc, steps: BUILTIN_ROUTINES[i].steps.slice(), custom: false });
+    for (var j = 0; j < store.brain.routines.length; j++) {
+      var r = store.brain.routines[j];
+      out.push({ id: r.id, name: r.name, desc: r.steps.join(' → '), steps: r.steps.slice(), custom: true });
+    }
+    return out;
+  }
+  function findRoutine(name) {
+    var q = String(name || '').trim();
+    if (!q) return null;
+    var list = allRoutines();
+    for (var i = 0; i < list.length; i++) if (list[i].name === q) return list[i];
+    var nq = normText(q);
+    for (var j = 0; j < list.length; j++) if (normText(list[j].name) === nq) return list[j];
+    return null;
+  }
+  function routineListText() {
+    var list = allRoutines();
+    var lines = ['⚡ 루틴 목록 (' + list.length + '개)'];
+    for (var i = 0; i < list.length; i++) {
+      lines.push((i + 1) + '. ' + (list[i].custom ? '[내 루틴] ' : '[기본] ') + list[i].name + ' — ' + list[i].desc);
+    }
+    lines.push('');
+    lines.push('실행: "루틴 공부" · 추가: "루틴 추가 이름 = 명령1; 명령2" · 삭제: "루틴 삭제 이름"');
+    return ok(lines.join('\n'), '루틴이 ' + list.length + '개 있습니다. 공부, 아침, 보안 루틴을 한 번에 실행할 수 있어요.');
+  }
+  function addRoutineResult(name, body) {
+    name = String(name === null || name === undefined ? '' : name).trim().slice(0, 20);
+    var steps = String(body === null || body === undefined ? '' : body).split(/[;；|]/).map(function (s) { return s.trim(); }).filter(function (s) { return s !== ''; }).slice(0, 8);
+    if (!name || !steps.length) return ok('⚡ 형식: 루틴 추가 이름 = 명령1; 명령2; ...');
+    for (var i = 0; i < BUILTIN_ROUTINES.length; i++) {
+      if (normText(BUILTIN_ROUTINES[i].name) === normText(name)) return ok('⚠️ "' + name + '"은 기본 루틴 이름이에요. 다른 이름을 써 주세요.');
+    }
+    var b = store.brain;
+    for (var j = 0; j < b.routines.length; j++) {
+      if (normText(b.routines[j].name) === normText(name)) {
+        b.routines[j].name = name;
+        b.routines[j].steps = steps;
+        b.routines[j].ts = Date.now();
+        saveBrain();
+        return ok('⚡ 루틴 "' + name + '"을 새 내용으로 바꿨어요 (' + steps.length + '단계: ' + steps.join(' → ') + ')\n"루틴 ' + name + '"이라고 하면 실행돼요.', '루틴 ' + name + '을 바꿨어요.', true);
+      }
+    }
+    if (b.routines.length >= 50) return ok('⚡ 내 루틴이 50개를 넘었어요. "루틴 삭제 이름"으로 정리해 주세요.');
+    b.routines.push({ id: newId(), name: name, steps: steps, ts: Date.now() });
+    saveBrain();
+    return ok('⚡ 루틴 "' + name + '"을 저장했어요 (' + steps.length + '단계: ' + steps.join(' → ') + ')\n"루틴 ' + name + '"이라고 하면 실행돼요.', '루틴 ' + name + '을 저장했습니다.', true);
+  }
+  function deleteRoutineResult(name) {
+    name = String(name === null || name === undefined ? '' : name).trim();
+    if (!name) return ok('지울 루틴 이름을 말해 주세요. 예: 루틴 삭제 집중');
+    for (var i = 0; i < BUILTIN_ROUTINES.length; i++) {
+      if (normText(BUILTIN_ROUTINES[i].name) === normText(name)) return ok('⚡ "' + BUILTIN_ROUTINES[i].name + '"은 기본 루틴이라 지울 수 없어요.');
+    }
+    var b = store.brain;
+    for (var j = 0; j < b.routines.length; j++) {
+      if (normText(b.routines[j].name) === normText(name)) {
+        var rem = b.routines.splice(j, 1)[0];
+        saveBrain();
+        return ok('🗑 내 루틴 "' + rem.name + '"을 삭제했어요.', '루틴을 삭제했습니다.', true);
+      }
+    }
+    return ok('🔍 "' + name + '"이라는 내 루틴을 찾지 못했어요. "루틴 목록"으로 확인해 주세요.');
+  }
+  function runRoutine(name) {
+    var r = findRoutine(name);
+    if (!r) return ok('⚡ "' + name + '" 루틴을 찾지 못했어요.\n"루틴 목록"으로 볼 수 있어요.');
+    if (store.routineDepth >= 1) return ok('⚠️ 루틴 안에서는 다른 루틴을 실행할 수 없어요.');
+    store.routineDepth++;
+    var parts = [], speaks = [], dirty = false;
+    var prevLast = store.brain.lastQuery;
+    var runLabel = '루틴 ' + r.name;
+    try {
+      for (var i = 0; i < r.steps.length; i++) {
+        var res = processCommand(r.steps[i]);
+        if (res) {
+          if (res.dirty) dirty = true;
+          parts.push('【' + (i + 1) + '】 ' + r.steps[i] + '\n' + res.text);
+          if (res.speak) speaks.push(res.speak);
+        }
+      }
+    } finally {
+      store.routineDepth--;
+      store.brain.lastQuery = prevLast;
+    }
+    var header = '⚡ 루틴 [' + r.name + '] 실행 — ' + r.steps.length + '단계';
+    var text = header + '\n\n' + parts.join('\n\n');
+    var sp = runLabel + '을 실행합니다. ' + speaks.join(' ');
+    return ok(text, sp, dirty);
+  }
+  function cheerResult() {
+    var line = personaCheer();
+    return ok('💪 응원: ' + line, line);
+  }
+  function securityTipResult() {
+    var idx = ((Math.floor(startOfDay(new Date()) / 86400000) % SECURITY_TIPS.length) + SECURITY_TIPS.length) % SECURITY_TIPS.length;
+    var tip = SECURITY_TIPS[idx];
+    return ok('🛡 오늘의 정보보호 팁 #' + (idx + 1) + '/' + SECURITY_TIPS.length + '\n· ' + tip + '\n\n실천 팁: "보안 루틴"이라고 하면 암호화 데모까지 한 번에!', '오늘의 정보보호 팁. ' + tip);
+  }
+
+  function quizNormKeep(s) {
+    return String(s === null || s === undefined ? '' : s).toLowerCase().replace(/\s+/g, '').replace(/["'“”‘’?!.,~]+/g, '');
+  }
+  function isQuizCorrect(input, item) {
+    var n = quizNormKeep(input);
+    if (!n) return false;
+    if (Array.isArray(item.keys) && item.keys.length) {
+      var toks = tokenizeRaw(input);
+      for (var i = 0; i < item.keys.length; i++) {
+        var k = quizNormKeep(item.keys[i]);
+        if (!k) continue;
+        if (k.length === 1) { if (toks.indexOf(k) >= 0) return true; }
+        else if (n.indexOf(k) >= 0) return true;
+      }
+      return false;
+    }
+    var a = normText(item.a), u = normText(input);
+    if (!a || !u) return false;
+    if (u.length >= 2 && a.indexOf(u) >= 0) return true;
+    return similarity(input, item.a) >= 0.5;
+  }
+  function findQaById(id) {
+    var b = store.brain;
+    for (var i = 0; i < b.qa.length; i++) if (b.qa[i].id === id) return b.qa[i];
+    return null;
+  }
+  function quizCorrectLead() {
+    return pickByPersona({
+      standard: '✅ 정답!',
+      coach: '🔥 정답! 완벽해요!',
+      hacker: '[OK] 정답.',
+      friend: '오, 맞았어! 😎'
+    });
+  }
+  function quizWrongLead() {
+    return pickByPersona({
+      standard: '❌ 아쉬워요!',
+      coach: '💪 아쉬워요! 오답은 실력이 되는 거예요!',
+      hacker: '[FAIL] 오답.',
+      friend: '앗, 틀렸어 😅'
+    });
+  }
+  function quizAskResult() {
+    var b = store.brain, bank = b.qa;
+    if (!bank.length) return ok('🎯 출제할 지식이 없어요. "배워 질문 = 대답"으로 하나 가르쳐 주세요!');
+    var idx = Math.floor(Math.random() * bank.length);
+    if (bank.length > 1 && bank[idx].id === b.quiz.lastId) idx = (idx + 1) % bank.length;
+    var item = bank[idx];
+    b.pendingQuiz = item.id;
+    b.quiz.lastId = item.id;
+    saveBrain();
+    var kind = item.seed ? '기본 지식 · ' + (item.tag || '기본') : '내 지식';
+    var text = '🎯 퀴즈 출제 [' + kind + ']\nQ: ' + item.q + '\n\n답을 말해 보세요! ("퀴즈 포기"라고 하면 넘어가요)\n🔥 연속 ' + b.quiz.streak + ' · 정답률 ' + quizRate(b) + '% (' + b.quiz.correct + '/' + b.quiz.asked + ')';
+    return ok(text, '퀴즈! ' + item.q + ' 답을 말해 보세요. 퀴즈 포기라고 하면 넘어갑니다.', true);
+  }
+  function handleQuizAnswer(t) {
+    var b = store.brain;
+    if (!b.pendingQuiz) return null;
+    var item = findQaById(b.pendingQuiz);
+    if (!item) { b.pendingQuiz = ''; saveBrain(); return null; }
+    if (/^(?:퀴즈\s*)?(?:포기|패스|스킵|넘겨|넘겨줘|넘어|모르겠어|모르겠어요|취소|그만|중지|skip|pass)[\s!.]*$/i.test(t)) {
+      b.pendingQuiz = '';
+      b.quiz.streak = 0;
+      saveBrain();
+      return ok('⏭ 퀴즈를 넘겼어요. 정답은 "' + item.a + '"였어요.\n다음 퀴즈는 "퀴즈"라고 말해 주세요. (연속 콤보 초기화)', '넘어갈게요. 정답은 ' + item.a + ' 였습니다.', true);
+    }
+    b.pendingQuiz = '';
+    b.quiz.asked++;
+    if (isQuizCorrect(t, item)) {
+      b.quiz.correct++;
+      b.quiz.streak++;
+      if (b.quiz.streak > b.quiz.best) b.quiz.best = b.quiz.streak;
+      b.quiz.mastered[item.id] = (b.quiz.mastered[item.id] || 0) + 1;
+      saveBrain();
+      var text = quizCorrectLead() + '\nQ: ' + item.q + '\n→ 정답: ' + item.a + '\n\n🔥 연속 ' + b.quiz.streak + '콤보! · 정답률 ' + quizRate(b) + '% (' + b.quiz.correct + '/' + b.quiz.asked + ') · 학습률 ' + learningRatePct(b) + '%';
+      return ok(text, '정답! 연속 ' + b.quiz.streak + '콤보입니다.', true);
+    }
+    b.quiz.streak = 0;
+    saveBrain();
+    var wtext = quizWrongLead() + ' 정답은 "' + item.a + '"였어요.\n🅰 Q: ' + item.q + '\n정답률 ' + quizRate(b) + '% (' + b.quiz.correct + '/' + b.quiz.asked + ') · 콤보 초기화. 다음 퀴즈는 "퀴즈"!\n(내 지식으로도 출제하고 싶으면 "배워 질문 = 대답")';
+    return ok(wtext, '아쉬워요. 정답은 ' + item.a + ' 였습니다.', true);
+  }
+  function quizStatusResult() {
+    var b = store.brain;
+    var text = '📊 퀴즈 현황 — 출제 ' + b.quiz.asked + ' · 정답 ' + b.quiz.correct + ' · 정답률 ' + quizRate(b) + '% · 연속 ' + b.quiz.streak + '콤보 · 최고 ' + b.quiz.best + '콤보\n📖 학습률 ' + learningRatePct(b) + '% (마스터 ' + masteredCount(b) + '/' + b.qa.length + '개 지식)\n🎯 퀴즈 풀기: "퀴즈"';
+    return ok(text, '퀴즈 정답률은 ' + quizRate(b) + '퍼센트, 최고 연속 ' + b.quiz.best + '콤보입니다.');
+  }
+  function updateBrainHud() {
+    var b = store.brain;
+    if (!b) return;
+    var p = personaInfo(personaId());
+    var cp = byId('chipPersona'); if (cp) cp.textContent = '🎭 ' + p.name;
+    var ci = byId('chipIQ'); if (ci) ci.textContent = '🧠 IQ Lv.' + brainLevel(b);
+    var cq = byId('chipQuiz'); if (cq) cq.textContent = '🎯 ' + quizRate(b) + '% · 🔥' + b.quiz.streak;
+    var g;
+    g = byId('gaugeIqVal'); if (g) g.textContent = 'Lv.' + brainLevel(b);
+    g = byId('gaugeIqFill'); if (g) g.style.width = iqProgressPct(b) + '%';
+    g = byId('gaugeLearnVal'); if (g) g.textContent = learningRatePct(b) + '% (' + masteredCount(b) + '/' + b.qa.length + ')';
+    g = byId('gaugeLearnFill'); if (g) g.style.width = learningRatePct(b) + '%';
+    g = byId('gaugeQuizVal'); if (g) g.textContent = quizRate(b) + '% (' + b.quiz.correct + '/' + b.quiz.asked + ')';
+    g = byId('gaugeQuizFill'); if (g) g.style.width = quizRate(b) + '%';
+    g = byId('gaugeComboVal'); if (g) g.textContent = '🔥 ' + b.quiz.streak + '콤보 (최고 ' + b.quiz.best + ')'; 
+    g = byId('gaugeComboFill'); if (g) g.style.width = Math.min(100, b.quiz.streak * 20) + '%';
+    g = byId('gaugeItemsVal'); if (g) g.textContent = storedItemCount() + '개';
+    g = byId('gaugeItemsFill'); if (g) g.style.width = Math.min(100, Math.round(storedItemCount() / 50 * 100)) + '%';
+  }
+
+  /* ─────────────────────────── 명령 처리 결과 ─────────────────────────── */
+  function helpText() {
+    return [
+      '🤖 JARVIS Mk.4 — 할 수 있는 일',
+      '',
+      '[기본]   안녕 · 지금 몇 시 · 오늘 브리핑 · 도움말',
+      '[음성]   핸즈프리 · 핸즈프리 꺼 · "자비스 그만" (연속 대화) · 도구·설정에서 속도·음높이·보이스·효과음',
+      '[앱설치] 도구·설정 → 홈 화면 앱 설치 (크롬 주소로 열면 진짜 앱처럼 설치·마이크 사용)',
+      '[학습]   배워 질문 = 대답 · 배운 것 · 잊어 번호/질문 · 사실 잊어 번호',
+      '         나는 ~ 좋아해 · 내 꿈은 ~ (자동 사실 학습) · 틀렸어 / 그게 아니라 [정답]',
+      '[퀴즈]   퀴즈 · 퀴즈 현황   (기본 지식 + 배운 지식에서 출제)',
+      '[모드]   모드 표준 · 모드 코치 · 모드 해커 · 모드 친구',
+      '[루틴]   루틴 목록 · 루틴 공부 · 루틴 아침 · 루틴 보안 · 루틴 추가 이름 = 명령1; 명령2 · 루틴 삭제 이름',
+      '[기억]   기억해 (내용) · 기억 보여줘 · 메모 삭제 (번호/키워드)',
+      '[할 일]  할 일 추가 (내용) · 할 일 · 완료 1 · 할 일 삭제 1',
+      '[집중]   타이머 25분 · 타이머 중지   (타이머 = 프리셋 분으로 시작)',
+      '[계산]   계산 123*45 · 35 + 89 · (12+3)^2',
+      '[디데이] 디데이 2027-01-16 해커톤 · 디데이 · 디데이 삭제 1',
+      '[암호]   암호화 (문장) · 복호화 (문장) · 시저 복호화 (문장) · base64 복호화 (문장)',
+      '[놀이]   주사위 · 주사위 2 · 동전 · 농담 · 응원 · 보안 팁',
+      '[초기화] 초기화 → 한 번 더 "초기화 확인"',
+      '[꿀팁]   명령 앞에 "자비스"를 붙여도 돼요. 예) 자비스 브리핑'
+    ].join('\n');
+  }
+  function greetingResult() {
+    var d = new Date();
+    var p = personaId();
+    var when = '지금은 ' + timeKo12(d) + ', ' + dateKoLong(d) + '이에요.';
+    if (p === 'coach') {
+      return ok('안녕하세요, ' + nick() + '님! 🔥 JARVIS Mk.4 코치 모드 가동 중!\n' + when + '\n오늘도 목표를 향해 한 걸음! "루틴 공부"로 브리핑·25분 타이머·응원을 한 번에 시작해요. 화이팅! 💪', '안녕하세요, ' + nick() + '님! 코치 모드 가동! 오늘도 목표를 향해 화이팅!');
+    }
+    if (p === 'hacker') {
+      return ok('접속 완료, ' + nick() + '님. 🕶️ JARVIS Mk.4 해커 모드 온라인.\n' + when + '\n[SYS] 명령 대기 중… "루틴 보안"으로 오늘의 암호화 데모와 정보보호 팁을 확인해 보세요.', '접속 완료, ' + nick() + '님. 해커 모드 온라인입니다. 명령을 기다리고 있습니다.');
+    }
+    if (p === 'friend') {
+      return ok('야, ' + nick() + '아! 😎 JARVIS Mk.4 왔어!\n지금은 ' + timeKo12(d) + ', ' + dateKoLong(d) + '이야.\n오늘 뭐 할 거야? "브리핑"이라고 하면 내가 쫙 정리해 줄게.', '야, ' + nick() + '아. 나 왔어. 뭐 도와줄까?');
+    }
+    var text = [
+      '안녕하세요, ' + nick() + '님. JARVIS Mk.4 온라인입니다. ⚡',
+      when,
+      '"브리핑"이라고 하면 오늘 상황을 한 번에 정리해 드려요.'
+    ].join('\n');
+    return ok(text, '안녕하세요, ' + nick() + '님. 자비스 마크 포, 온라인입니다. 무엇을 도와드릴까요?');
+  }
+  function thanksResult() {
+    return ok(pick(THANKS).replace(/\{n\}/g, nick()), '천만에요, ' + nick() + '님.');
+  }
+  function introResult() {
+    var p = personaId();
+    if (p === 'friend') return ok('난 ' + nick() + '이의 개인 비서 JARVIS Mk.4이야! 😎\n기억·할 일·타이머·계산기·디데이·암호 도구에 학습 두뇌까지 달고 있어.\n"도움말"이라고 치면 뭐든 알려줄게.', '난 ' + nick() + '이의 친구 자비스 마크 포야.');
+    if (p === 'hacker') return ok('저는 ' + nick() + '님의 개인 비서 JARVIS Mk.4이에요. 🕶️\n학습 엔진·기본 코딩/정보보호 지식 20선·퀴즈·루틴 매크로·암호 도구가 탑재돼 있습니다.\n"도움말"이라고 치면 전체 명령을 보여드려요.', '저는 ' + nick() + '님의 개인 비서, 자비스 마크 포 해커 모드입니다.');
+    if (p === 'coach') return ok('저는 ' + nick() + '님의 학습 코치 JARVIS Mk.4이에요! 🔥\n기억·할 일·타이머·퀴즈로 공부를 도와드리고, 모르는 건 "배워 질문 = 대답"으로 알려 주세요!', '저는 ' + nick() + '님의 학습 코치, 자비스 마크 포입니다.');
+    return ok('저는 ' + nick() + '님의 개인 비서 JARVIS Mk.4이에요. 🛰\n기억·할 일·집중 타이머·계산기·디데이·암호 도구에 학습 엔진과 퀴즈·루틴·성격 모드까지 인터넷 없이 이 화면 안에서 혼자 해냅니다.\n"도움말"이라고 치면 사용법을 전부 보여드려요.', '저는 ' + nick() + '님의 개인 비서, 자비스 마크 포입니다.');
+  }
+  function timeResult() {
+    var d = new Date();
+    return ok('🕒 지금은 ' + dateKoLong(d) + ' ' + timeHms(d) + ' (' + timeKo12(d) + ') 입니다.', '지금은 ' + dateKoSpeech(d) + ' ' + timeKo12(d) + '입니다.');
+  }
+  function briefingResult() {
+    var d = new Date();
+    var tasksTotal = store.tasks.length;
+    var remain = 0;
+    var firstTodo = '';
+    for (var i = 0; i < store.tasks.length; i++) {
+      if (!store.tasks[i].done) {
+        remain++;
+        if (!firstTodo) firstTodo = store.tasks[i].text;
+      }
+    }
+    var done = tasksTotal - remain;
+    var memCount = store.memories.length;
+    var nearest = nearestDday();
+    var b = store.brain;
+    var p = personaId();
+    var cheer = personaCheer();
+    var heads = { standard: '🛰 오늘의 브리핑 — ', coach: '🔥 오늘도 달리는 ' + nick() + '님, 브리핑 — ', hacker: '🕶️ 일일 시스템 리포트 — ', friend: '📋 오늘의 체크리스트 — ' };
+    var lines = [(heads[p] || heads.standard) + dateKoLong(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes())];
+    lines.push('· 시각: ' + timeHms(d) + ' (' + timeKo12(d) + ')');
+    if (tasksTotal) {
+      if (remain === 0) lines.push('· 할 일: ' + tasksTotal + '개 모두 완료! 🎉');
+      else lines.push('· 할 일: 남은 ' + remain + '개 / 완료 ' + done + '개 — 다음 할 일: "' + truncate(firstTodo, 30) + '"');
+    } else {
+      lines.push('· 할 일: 0개 — "할 일 추가 ..."로 첫 할 일을 적어 보세요');
+    }
+    lines.push('· 기억: ' + memCount + '개 저장됨');
+    if (nearest) lines.push('· 디데이: ' + nearest.label + ' ' + ddayLabel(nearest.date) + ' (' + nearest.date + ')');
+    else lines.push('· 디데이: 등록 없음');
+    lines.push('· 타이머: ' + (store.timer.running ? '집중 중 · ' + fmtRemain(store.timer.remainMs) + ' 남음' : '대기 중'));
+    lines.push('· 학습: IQ Lv.' + brainLevel(b) + ' · 지식 ' + b.qa.length + '개 (기본 ' + qaSeeds(b) + ' · 내 것 ' + qaMine(b) + ') · 퀴즈 정답률 ' + quizRate(b) + '%');
+    lines.push('· 배운 사실: ' + (factSummary(b) || '아직 없음'));
+    lines.push((p === 'coach' ? '· 코치 한마디: ' : (p === 'hacker' ? '· [HINT] ' : '· 한마디: ')) + cheer);
+
+    var sp = [];
+    if (p === 'coach') sp.push(nick() + '님, 오늘도 파이팅! 오늘 브리핑입니다.');
+    else if (p === 'hacker') sp.push(nick() + '님, 일일 시스템 리포트입니다.');
+    else if (p === 'friend') sp.push(nick() + '아, 오늘 체크리스트 볼까?');
+    else sp.push(nick() + '님, 오늘 브리핑입니다.');
+    sp.push((d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WEEKDAYS[d.getDay()] + '요일, ' + timeKo12(d) + '.');
+    sp.push(tasksTotal ? (remain === 0 ? '할 일을 모두 끝냈습니다.' : '남은 할 일 ' + remain + '개.') : '아직 할 일이 없습니다.');
+    sp.push('저장된 기억 ' + memCount + '개.');
+    if (nearest) sp.push(nearest.label + ', ' + ddaySpeech(nearest.date) + '.');
+    if (store.timer.running) sp.push('집중 타이머가 ' + fmtRemainSpeech(store.timer.remainMs) + ' 남았습니다.');
+    if (b.facts.length) sp.push('배운 사실. ' + factSummary(b).replace(/·/g, ',') + '.');
+    sp.push(cheer);
+    return ok(lines.join('\n'), sp.join(' '));
+  }
+  function cipherEncodeResult(text) {
+    text = String(text === null || text === undefined ? '' : text).trim();
+    if (!text) return ok('문장을 함께 적어 주세요. 예: 암호화 내일 시험 범위');
+    var ca = caesarShift(text, 3);
+    var b = b64Encode(text);
+    var mirror = byId('cipherOut');
+    if (mirror) { mirror.value = b; mirror.textContent = b; }
+    return ok('🔐 암호화 완료\n· 시저 암호(+3칸): ' + ca + '\n· Base64: ' + b + '\n\n되돌리기: "복호화 ' + b + '" 또는 "시저 복호화 ' + ca + '"', '암호화 결과를 화면에 표시했습니다.');
+  }
+  function caesarEncodeResult(text) {
+    text = String(text === null || text === undefined ? '' : text).trim();
+    if (!text) return ok('문장을 함께 적어 주세요. 예: 시저 암호화 Hello');
+    var ca = caesarShift(text, 3);
+    var mirror = byId('cipherOut');
+    if (mirror) { mirror.value = ca; mirror.textContent = ca; }
+    return ok('🔐 시저 암호(+3칸): ' + ca + '\n(영문 알파벳만 3칸씩 밀려요. 한글은 그대로)', '시저 암호로 바꿨습니다. 결과는 화면에 있습니다.');
+  }
+  function b64EncodeResult(text) {
+    text = String(text === null || text === undefined ? '' : text).trim();
+    if (!text) return ok('문장을 함께 적어 주세요. 예: base64 안녕');
+    var b = b64Encode(text);
+    var mirror = byId('cipherOut');
+    if (mirror) { mirror.value = b; mirror.textContent = b; }
+    return ok('🔐 Base64: ' + b, '베이스 예순네로 바꿨습니다. 결과는 화면에 있습니다.');
+  }
+  function cipherDecode(text, mode) {
+    text = String(text === null || text === undefined ? '' : text).trim();
+    if (!text) return ok('복호화할 문장을 함께 적어 주세요.');
+    var mirror = byId('cipherOut');
+    if (mode === 'caesar') {
+      var dc = caesarShift(text, -3);
+      if (mirror) { mirror.value = dc; mirror.textContent = dc; }
+      return ok('🔓 시저 복호화(-3칸): ' + dc, '시저 복호화를 마쳤습니다.');
+    }
+    if (mode === 'base64') {
+      var db = b64Decode(text);
+      if (db === null) return ok('❌ 올바른 Base64 문장이 아니에요. 길이가 4의 배수인지 확인해 주세요.');
+      if (mirror) { mirror.value = db; mirror.textContent = db; }
+      return ok('🔓 Base64 복호화: ' + db, '복호화를 마쳤습니다.');
+    }
+    var auto = b64Decode(text);
+    if (auto !== null) {
+      if (mirror) { mirror.value = auto; mirror.textContent = auto; }
+      return ok('🔓 Base64로 보이네요 → ' + auto + '\n(시저 암호라면: "시저 복호화 ' + text + '")', '복호화를 마쳤습니다.');
+    }
+    var alt = caesarShift(text, -3);
+    if (alt !== text) {
+      if (mirror) { mirror.value = alt; mirror.textContent = alt; }
+      return ok('🔓 시저 암호(+3칸)로 보이네요 → ' + alt, '복호화를 마쳤습니다.');
+    }
+    return ok('🔓 Base64도 아니고 시저 암호도 아닌 것 같아요.\n형식을 직접 골라 보세요: "base64 복호화 ..." 또는 "시저 복호화 ..."');
+  }
+  function calcResult(expr) {
+    var r = calcExpr(expr);
+    if (r.error) return ok('🧮 ' + r.error, r.error);
+    var out = formatNumber(r.value);
+    return ok('🧮 ' + r.source + ' = ' + out, '계산 결과는 ' + out + ' 입니다.');
+  }
+  function rollDice(n) {
+    var count = Math.max(1, Math.min(5, Number(n) || 1));
+    var rolls = [];
+    var sum = 0;
+    for (var i = 0; i < count; i++) {
+      var v = 1 + Math.floor(Math.random() * 6);
+      rolls.push(v);
+      sum += v;
+    }
+    var text = '🎲 주사위' + (count > 1 ? ' ' + count + '개' : '') + ': ' + rolls.join(' + ') + (count > 1 ? ' = ' + sum : '');
+    return ok(text, count > 1 ? '주사위 합은 ' + sum + '입니다.' : '주사위는 ' + rolls[0] + '입니다.');
+  }
+  function flipCoin() {
+    var side = Math.random() < 0.5 ? '앞면' : '뒷면';
+    return ok('🪙 동전: ' + side + '!', side + '입니다.');
+  }
+  function tellJoke() {
+    var joke = pick(JOKES);
+    return ok('😄 ' + joke, joke);
+  }
+
+  /* ─────────────────────────── 명령 엔진 ─────────────────────────── */
+  function processCommand(raw) {
+    var original = String(raw === null || raw === undefined ? '' : raw).trim();
+    if (!original) return null;
+    var t = original.replace(/\s+/g, ' ');
+    var m;
+
+    // "자비스" 호출어 떼기 ("자비스 브리핑" → "브리핑")
+    if (/^자비스(야)?[\s!,.:：~]*$/i.test(t)) return greetingResult();
+    t = t.replace(/^자비스(야)?[\s!,.:：~]+/i, '');
+    if (!t) t = original;
+
+    // 0-pre) Mk.4: 퀴즈 응답 대기 중이면 먼저 채점
+    if (store.brain.pendingQuiz) {
+      var quizRes = handleQuizAnswer(t);
+      if (quizRes) return quizRes;
+    }
+
+    // 0-pre2) Mk.4 학습 제어: 가르치기 · 오답 교정 · 목록 · 잊기
+    var learnCtrl = handleTeach(t) || handleCorrection(t);
+    if (learnCtrl) return learnCtrl;
+    if (/^(?:배운\s*(?:것|지식)(?:들)?|지식\s*(?:목록|리스트|보여줘|보여|확인)?|학습\s*(?:현황|통계|목록|보여줘|보여)|뭐\s*배웠(?:어|어요)?|뭐\s*알지|아는\s*거\s*보여줘|IQ|지능)[\s?!.]*$/i.test(t)) return listBrain();
+    if (/^(?:배운\s*(?:것|지식)\s*)?(?:잊어|잊어줘|까먹어)[\s!.]*$/i.test(t)) return ok('무엇을 잊을까요? "잊어 번호" 또는 "잊어 키워드"라고 말해 주세요. ("배운 것"으로 목록 확인)');
+    if ((m = t.match(/^(?:배운\s*(?:것|지식)\s*)?(?:잊어|잊어줘|까먹어|지워줘)\s*[:：]?\s*(.+)$/i))) return forgetResult(m[1]);
+    if (/^(?:사실|기억한\s*사실|자동\s*기억)\s*(?:잊어|삭제|지워|지워줘)\s*[:：]?[\s!.]*$/i.test(t)) return ok('지울 사실의 번호나 항목을 말해 주세요. 예: 사실 잊어 1');
+    if ((m = t.match(/^(?:사실|기억한\s*사실|자동\s*기억)\s*(?:잊어|삭제|지워|지워줘)\s*[:：]?\s*(.+)$/i))) return forgetFactResult(m[1]);
+    if (store.brain.pendingCorrection) {
+      if (/^(?:취소|그만|됐어|관둬|cancel)[\s!.]*$/i.test(t)) { store.brain.pendingCorrection = false; saveBrain(); return ok('알겠어요, 정정을 취소했어요.', '정정을 취소했습니다.', true); }
+      return applyCorrection(t);
+    }
+
+    // 0-pre3) Mk.4 퀴즈 · 성격 모드 · 루틴 · 응원 · 보안 팁
+    if (/^(?:퀴즈|quiz)[\s?!.]*$/i.test(t) || /^(?:퀴즈|문제)\s*(?:내줘|내|시작|출제|하나|풀기|go)[\s!.]*$/i.test(t)) return quizAskResult();
+    if (/^(?:퀴즈\s*(?:현황|점수|결과|통계|성적)|퀴즈\s*보여줘|퀴즈\s*기록)[\s?!.]*$/i.test(t)) return quizStatusResult();
+    if ((m = t.match(/^(?:모드|성격|페르소나|persona)\s*(?:변경|바꿔|스위치|전환)?\s*[:：]?\s*(표준|코치|해커|친구|standard|coach|hacker|friend)[\s!.]*$/i))) return setPersona(personaFromWord(m[1]));
+    if ((m = t.match(/^(표준|코치|해커|친구)\s*모드[\s!.]*$/))) return setPersona(personaFromWord(m[1]));
+    if (/^(?:모드|페르소나)\s*(?:뭐야|현재|보여줘|확인|상태)?[\s?!.]*$/i.test(t)) {
+      var pinfo = personaInfo(personaId());
+      return ok('🎭 현재 모드: ' + pinfo.emoji + ' ' + pinfo.name + ' (' + pinfo.desc + ')\n바꾸기: "모드 표준" · "모드 코치" · "모드 해커" · "모드 친구"');
+    }
+    if (/^(?:모드|페르소나)\s+\S/.test(t)) return ok('🎭 그런 모드는 없어요. 표준 · 코치 · 해커 · 친구 중에서 골라 주세요.');
+    if (/^(?:루틴|매크로)(?:\s*(?:목록|리스트|보여줘|보여|전체))*[\s?!.]*$/i.test(t)) return routineListText();
+    if ((m = t.match(/^(?:루틴|매크로)\s*(?:추가|등록|저장|add)\s*[:：]?\s*(.+)$/i))) {
+      var rmm = m[1].match(/\s*(=>|->|→|=|:|：)\s*/);
+      if (!rmm) return ok('⚡ 형식: 루틴 추가 이름 = 명령1; 명령2');
+      return addRoutineResult(m[1].slice(0, rmm.index), m[1].slice(rmm.index + rmm[0].length));
+    }
+    if ((m = t.match(/^(?:루틴|매크로)\s*(?:삭제|지워|지워줘|제거|del|delete)\s*[:：]?\s*(.+)$/i))) return deleteRoutineResult(m[1]);
+    if ((m = t.match(/^(?:루틴|매크로)\s+(.+)$/i))) return runRoutine(m[1]);
+    if (/^(?:응원|힘내|화이팅|힘내줘|격려)(?:\s*(?:해줘|해|한마디|좀))?[\s!.]*$/i.test(t)) return cheerResult();
+    if (/^(?:보안|정보보호)\s*(?:상식)?\s*(?:팁|조언)(?:\s*(?:보여줘|알려줘|하나))?[\s!.]*$/i.test(t)) return securityTipResult();
+
+    // 0-pre3b) Mk.4 핸즈프리(연속 대화) 제어
+    if (/^(?:핸즈프리|핸즈\s*프리|연속\s*대화|연속대화)\s*(?:상태|현황|어때)[\s?!.]*$/i.test(t)) {
+      return store.handsFree
+        ? ok('🔁 핸즈프리 모드가 켜져 있어요. 듣기 → 대답 → 다시 듣기를 반복 중이에요.\n끄기: 버튼을 다시 누르거나 "핸즈프리 꺼" · "자비스 그만"', '핸즈프리 모드가 켜져 있습니다.')
+        : ok('🔁 핸즈프리 모드는 꺼져 있어요. "핸즈프리"라고 하면 켜져요.', '핸즈프리 모드는 꺼져 있습니다.');
+    }
+    if (/^(?:핸즈프리|핸즈\s*프리|연속\s*대화|연속대화)\s*(?:모드\s*)?(?:꺼|꺼줘|끄기|끄|off|중지|정지|종료|해제|그만)[\s!.]*$/i.test(t)) {
+      if (!store.handsFree) return ok('🔁 핸즈프리 모드는 이미 꺼져 있어요.', '핸즈프리 모드는 이미 꺼져 있습니다.');
+      disableHandsFree();
+      return ok('⏹ 핸즈프리 모드를 껐어요. 마이크 버튼을 누르면 한 번만 들어요.', '핸즈프리 모드를 껐어요.', true);
+    }
+    if (/^(?:핸즈프리|핸즈\s*프리|연속\s*대화|연속대화)\s*(?:모드\s*)?(?:켜|켜줘|켜기|on|시작)?[\s!.]*$/i.test(t)) {
+      if (store.handsFree) return ok('🔁 핸즈프리 모드는 이미 켜져 있어요. "핸즈프리 꺼"라고 하면 멈춰요.');
+      return toggleHandsFree();
+    }
+
+    // 0-pre4) Mk.4 자동 사실 학습 ("나는 ~ 좋아해", "내 꿈은 ~" 등)
+    var factRes = detectAutoFact(t);
+    if (factRes) return factRes;
+
+    // 여기부터는 보통 명령/질문 — 오답 교정("틀렸어")을 위해 직전 질문으로 기억
+    store.brain.lastQuery = t;
+
+    // 0) 초기화
+    if (/^(초기화\s*(확인|실행|진행)|리셋\s*확인|reset\s*confirm)[\s!.]*$/i.test(t)) return doReset();
+    if (/^(초기화|리셋|reset)[\s!.]*$/i.test(t)) {
+      return ok('⚠️ 정말 모든 기억·할 일·디데이·설정·대화 기록을 지울까요?\n지우려면 "초기화 확인"이라고 한 번 더 입력해 주세요.', '정말 초기화할지 한 번 더 확인해 주세요.');
+    }
+
+    // 1) 도움말
+    if (/^(도움말|도와줘|도와|명령어|사용법|help|\?)[\s!.]*$/i.test(t) || /뭐\s*할\s*수\s*있/.test(t)) {
+      return ok(helpText(), '할 수 있는 일을 화면에 정리해 두었습니다.');
+    }
+
+    // 2) 인사·감사·소개
+    if (/^(안녕|안녕하세요|하이|헬로|헬로우|반가워|hello|hi|hey|yo)(\s*(자비스|jarvis))?[\s!.,~]*$/i.test(t)) return greetingResult();
+    if (/^(고마워|고맙습니다|고마워요|땡큐|잘했어|멋있어|최고|사랑해|thanks|thank you|thx)[\s!.]*$/i.test(t)) return thanksResult();
+    if (/^(너\s*누구(야)?|누구(야|세요)|너\s*뭐야|정체(가)?\s*뭐야|자기소개|who are you)[\s?.!]*$/i.test(t)) return introResult();
+
+    // 3) 타이머 · 핸즈프리 중지
+    if (/^(타이머|집중|알람)?\s*(중지|정지|취소|그만|스톱|멈춰|stop)[\s!.]*$/i.test(t) || /타이머\s*(중지|정지|취소|그만|멈춰)/.test(t)) {
+      if (!store.timer.running && store.handsFree) {
+        disableHandsFree();
+        return ok('⏹ 핸즈프리 모드를 껐어요. 마이크 버튼을 누르면 한 번만 들어요.', '핸즈프리 모드를 껐어요.', true);
+      }
+      return stopTimerCmd();
+    }
+    if (/^(타이머|집중)\s*(남은\s*)?(시간|상태|얼마나)|타이머\s*남|^남은\s*시간/.test(t)) return timerStatusResult();
+    if ((m = t.match(/(?:타이머|집중|focus)\s*(?:시작\s*)?[:\-]?\s*(\d+(?:\.\d+)?)\s*(분|초|min|sec|m|s)?\s*(?:타이머|집중|focus)?/i)) ||
+        (m = t.match(/(\d+(?:\.\d+)?)\s*(분|초)\s*(?:타이머|집중|focus)/i))) {
+      var amount = Number(m[1]);
+      var unit = m[2] || '분';
+      var mins = /^(초|sec|s)$/i.test(unit) ? amount / 60 : amount;
+      return startTimer(mins);
+    }
+    if (/^(타이머|집중\s*타이머|타이머\s*시작|focus)[\s!.]*$/i.test(t)) return startTimer(store.settings.preset);
+
+    // 4) 디데이 남은 날 / 5) 날짜·시간 / 6) 브리핑
+    if (/(며칠|얼마나)\s*(남았|남음)/.test(t)) return ddayRemainResult();
+    if (/^(시간|날짜|시각|time|date|now)[\s?!.]*$/i.test(t) ||
+        /(몇\s*시|몇시|지금\s*시간|현재\s*시간|시간\s*알려|시각|무슨\s*요일|오늘\s*(무슨|며칠|몇일|날짜|요일)|며칠이야|몇일이야|날짜\s*알려|what time|today'?s date)/i.test(t)) return timeResult();
+    if (/브리핑|briefing|오늘\s*상태|시스템\s*상태|상태\s*보고|^상태[\s?!.]*$|^status[\s?!.]*$/i.test(t)) return briefingResult();
+
+    // 7) 장기 기억
+    if (/^(기억|메모)(?:\s*(?:목록|리스트|보여줘|보여|확인|전부|다|list))*[\s?!.]*$/i.test(t)) return listMemories();
+    if ((m = t.match(/^(?:기억|메모)\s*(?:삭제|지워|지워줘|잊어|잊어줘|delete|del)\s*[:\-]?\s*(.+)$/i))) return deleteMemory(m[1]);
+    if (/^(기억해|기억해줘|메모해|메모해줘|remember)[\s!.]*$/i.test(t)) return ok('무엇을 기억할까요? "기억해 수학 시험은 45쪽까지"처럼 내용을 붙여 말해 주세요.');
+    if ((m = t.match(/^(?:기억해줘|기억해|기억\s*해\s*줘|기억\s*해|메모해줘|메모해|메모\s*해\s*줘|메모\s*해|remember|memo)\s*[:\-：]?\s*(.+)$/i))) return rememberResult(m[1]);
+    if ((m = t.match(/^(?:기억|메모)\s*[:：]\s*(.+)$/))) return rememberResult(m[1]);
+    if ((m = t.match(/^메모\s+(.+)$/))) return rememberResult(m[1]);
+
+    // 8) 할 일
+    if ((m = t.match(/^(?:할\s*일|할일|투두|todo)\s*(?:추가|등록|넣어|추가해|add)\s*[:\-]?\s*(.*)$/i))) return addTask(m[1]);
+    if (/^(?:할\s*일\s*|할일\s*)?(?:완료|체크)[\s!.]*$/i.test(t)) return ok('몇 번 할 일을 완료할까요? "완료 1"처럼 번호를 붙여 주세요.');
+    if ((m = t.match(/^(?:할\s*일\s*|할일\s*)?(?:완료|체크|끝냈어|done|complete)\s*[:\-]?\s*(\d+)\s*번?[\s!.]*$/i)) ||
+        (m = t.match(/^(\d+)\s*번\s*(?:완료|체크|끝)[\s!.]*$/i))) return completeTaskCmd(Number(m[1]));
+    if ((m = t.match(/^(?:할\s*일|할일|투두|todo)\s*(?:삭제|지워|지워줘|제거|del|delete)\s*[:\-]?\s*(\d+)\s*번?[\s!.]*$/i))) return deleteTaskCmd(Number(m[1]));
+    if (/^(?:할\s*일|할일|투두|todo|할\s*거)(?:\s*(?:목록|리스트|보여줘|보여|전부|다|확인|list))*[\s?!.]*$/i.test(t)) return listTasks();
+
+    // 9) 디데이
+    if ((m = t.match(/^(?:디\s*데이|디데이|d-?day)\s*(?:추가|등록|설정|add)?\s*[:\-]?\s*(\d{4})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*일?\s*(.*)$/i))) {
+      var iso = parseYmd(m[1], m[2], m[3]);
+      if (!iso) return ok('📅 날짜가 올바르지 않아요. 예: 디데이 2027-01-16 해커톤');
+      return addDday(iso, (m[4] || '').trim() || '기념일');
+    }
+    if ((m = t.match(/^(?:디\s*데이|디데이|d-?day)\s*(?:삭제|지워|지워줘|제거|del|delete)\s*[:\-]?\s*(.+)$/i))) return deleteDday(m[1]);
+    if (/^(?:디\s*데이|디데이|d-?day)(?:\s*(?:목록|리스트|보여줘|보여|전부|다|확인|list))*[\s?!.]*$/i.test(t)) return listDdays();
+
+    // 10) 암호 도구
+    if ((m = t.match(/^(?:암호화|encrypt)\s*[:\-：]?\s*(.+)$/i))) return cipherEncodeResult(m[1]);
+    if ((m = t.match(/^(?:복호화|해독|decrypt)\s*(?:시저|카이사르|caesar)\s*[:\-：]?\s*(.+)$/i))) return cipherDecode(m[1], 'caesar');
+    if ((m = t.match(/^(?:복호화|해독|decrypt)\s*(?:base64|베이스\s*64)\s*[:\-：]?\s*(.+)$/i))) return cipherDecode(m[1], 'base64');
+    if ((m = t.match(/^(?:복호화|해독|decrypt)\s*[:\-：]?\s*(.+)$/i))) return cipherDecode(m[1], 'auto');
+    if ((m = t.match(/^(?:시저|카이사르|caesar)\s*(?:복호화|해독|decrypt)\s*[:\-：]?\s*(.+)$/i))) return cipherDecode(m[1], 'caesar');
+    if ((m = t.match(/^(?:시저|카이사르|caesar)\s*(?:암호화|encrypt)?\s*[:\-：]?\s*(.+)$/i))) return caesarEncodeResult(m[1]);
+    if ((m = t.match(/^(?:base64|베이스\s*64)\s*(?:복호화|디코딩|decode)\s*[:\-：]?\s*(.+)$/i))) return cipherDecode(m[1], 'base64');
+    if ((m = t.match(/^(?:base64|베이스\s*64)\s*(?:암호화|인코딩|encode)?\s*[:\-：]?\s*(.+)$/i))) return b64EncodeResult(m[1]);
+
+    // 11) 랜덤·유틸
+    if ((m = t.match(/^(?:주사위|dice)\s*(\d+)?\s*(?:개|번)?[\s!.]*$/i))) return rollDice(m[1] ? Number(m[1]) : 1);
+    if (/^(?:동전|코인|coin)\s*(?:던져|돌려|뒤집어)?[\s!.]*$/i.test(t)) return flipCoin();
+    if (/^(?:농담|개그|joke|웃긴\s*거|재밌는\s*거|재미있는\s*거)\s*(?:해줘|보여줘|하나|하나\s*해줘)?[\s!.]*$/i.test(t)) return tellJoke();
+
+    // 12) 계산
+    if ((m = t.match(/^(?:계산|계산해줘|계산해|calc|calculate)\s*[:：]?\s*(.+)$/i))) return calcResult(m[1]);
+    if (/^[0-9().\s+*\/%^×÷\-]+$/.test(t) && /[0-9]/.test(t) && /[+*\/%^×÷\-]/.test(t) && !/^\d{4}-\d{1,2}-\d{1,2}$/.test(t)) return calcResult(t);
+
+    // 12.5) Mk.4 학습한 지식(기본 지식 + 내 지식)에서 유사 질문 찾기
+    var learnedAns = answerFromBrain(t);
+    if (learnedAns) return learnedAns;
+
+    // 13) 못 알아들음 → 학습 유도
+    return ok(unknownFallback(truncate(original, 40)), unknownSpeak());
+  }
+
+  function doReset() {
+    stopTyping();
+    disableHandsFree();
+    store.memories = [];
+    store.tasks = [];
+    store.ddays = [];
+    store.settings = defaultSettings();
+    store.logs = [];
+    store.brain = ensureSeeds(emptyBrain());
+    store.routineDepth = 0;
+    stopTimerInterval();
+    store.timer.running = false;
+    store.timer.remainMs = 0;
+    store.timer.totalMs = 0;
+    markSpeechDone();
+    writeJSON(KEYS.memories, []);
+    writeJSON(KEYS.tasks, []);
+    writeJSON(KEYS.ddays, []);
+    writeJSON(KEYS.settings, store.settings);
+    writeJSON(KEYS.logs, []);
+    writeJSON(KEYS.brain, store.brain);
+    byId('logList').innerHTML = '';
+    store.logs = [];
+    resetArmedUntil = 0;
+    var rb = byId('resetBtn');
+    if (rb) { rb.setAttribute('data-armed', '0'); rb.textContent = '전체 초기화'; }
+    var rm = byId('resetMsg');
+    if (rm) rm.textContent = '';
+    updateSoundChips();
+    updateDataChip();
+    updateBrainHud();
+    updateTimerUI();
+    refreshReactor();
+    renderMemoryPanel();
+    renderToolsPanel();
+    pushLog('system', '♻️ 모든 데이터를 초기화했어요. JARVIS Mk.4이 새 출발합니다, ' + nick() + '님.', true);
+    return ok('♻️ 모든 기억·할 일·디데이·설정·학습 두뇌·기록을 초기화했어요. 새로 시작해요, ' + nick() + '님!', '초기화가 완료되었습니다.');
+  }
+
+  /* ─────────────────────────── 사용자 입력 처리 ─────────────────────────── */
+  function handleSubmit(raw) {
+    var text = String(raw === null || raw === undefined ? '' : raw).trim();
+    if (!text) return;
+    var input = byId('cmdInput');
+    if (input) input.value = '';
+    pushLog('user', text, true);
+    var res = processCommand(text);
+    if (!res) return;
+    if (res.text) pushLogTyped(res.text);
+    playSfx('ding');
+    var say = res.speak === undefined ? res.text : res.speak;
+    if (say) speak(say);
+    if (res.dirty) markDirty();
+    scrollLog();
+    if (store.handsFree && !store.speaking && !store.listening && !store.recog) scheduleHandsFreeNext(400);
+  }
+
+  /* ─────────────────────────── 탭·패널 ─────────────────────────── */
+  function switchTab(name) {
+    if (['console', 'memory', 'tools'].indexOf(name) < 0) name = 'console';
+    store.tab = name;
+    var map = { console: 'tabConsole', memory: 'tabMemory', tools: 'tabTools' };
+    var btns = { console: 'tabBtnConsole', memory: 'tabBtnMemory', tools: 'tabBtnTools' };
+    for (var i = 0; i < 3; i++) {
+      var k = ['console', 'memory', 'tools'][i];
+      var on = k === name;
+      var panel = byId(map[k]);
+      var btn = byId(btns[k]);
+      if (panel) panel.hidden = !on;
+      if (btn) {
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+    }
+    if (name === 'memory') renderMemoryPanel();
+    else if (name === 'tools') renderToolsPanel();
+    else scrollLog();
+  }
+
+  function bindAct(containerId, act, handler) {
+    var root = byId(containerId);
+    if (!root) return;
+    var nodes = root.querySelectorAll('[data-act="' + act + '"]');
+    for (var i = 0; i < nodes.length; i++) {
+      (function (node) {
+        node.addEventListener('click', function () { handler(Number(node.getAttribute('data-idx'))); });
+      })(nodes[i]);
+    }
+  }
+
+  function renderMemoryPanel() {
+    store.panelsDirty = false;
+    var memCount = byId('memCount');
+    var taskCount = byId('taskCount');
+    var ddayCount = byId('ddayCount');
+    if (memCount) memCount.textContent = String(store.memories.length);
+    if (taskCount) taskCount.textContent = String(store.tasks.length);
+    if (ddayCount) ddayCount.textContent = String(store.ddays.length);
+
+    var br = store.brain;
+    var brainCount = byId('brainCount');
+    if (brainCount) brainCount.textContent = String(br.qa.length);
+    var brainStats = byId('brainStats');
+    if (brainStats) brainStats.textContent = 'IQ Lv.' + brainLevel(br) + ' · 내 지식 ' + qaMine(br) + ' · 기본 ' + qaSeeds(br) + ' · 자동 사실 ' + br.facts.length + ' · 퀴즈 정답률 ' + quizRate(br) + '%';
+    var qaHtml = '';
+    if (br.qa.length) {
+      for (var q = 0; q < br.qa.length; q++) {
+        var qa = br.qa[q];
+        var tag = qa.seed ? '기본 · ' + (qa.tag || '기본') : '내 지식';
+        qaHtml += '<div class="item-row qa-row"><span class="item-idx">' + (q + 1) + '</span><span class="item-text"><span class="qa-q">' + esc(qa.q) + '</span><span class="qa-tag' + (qa.seed ? '' : ' qa-tag--mine') + '">' + esc(tag) + '</span><span class="qa-a">A: ' + esc(qa.a) + '</span></span><button type="button" class="item-btn" data-act="qa-del" data-idx="' + q + '" aria-label="지식 ' + (q + 1) + ' 삭제">✕</button></div>';
+      }
+    } else {
+      qaHtml = '<p class="empty">아직 저장된 지식이 없어요.</p>';
+    }
+    byId('qaList').innerHTML = qaHtml;
+    var factHtml = '';
+    if (br.facts.length) {
+      for (var f = 0; f < br.facts.length; f++) {
+        factHtml += '<div class="item-row"><span class="item-idx">' + (f + 1) + '</span><span class="item-text"><span class="qa-q">' + esc(br.facts[f].key) + '</span><span class="qa-a">' + esc(br.facts[f].value) + '</span></span><button type="button" class="item-btn" data-act="fact-del" data-idx="' + f + '" aria-label="자동 기억 사실 ' + (f + 1) + ' 삭제">✕</button></div>';
+      }
+    } else {
+      factHtml = '<p class="empty">자동으로 배운 사실이 아직 없어요. "내 꿈은 앱 개발자"처럼 말해 보세요.</p>';
+    }
+    byId('factList').innerHTML = factHtml;
+    bindAct('qaList', 'qa-del', function (idx) {
+      var b2 = store.brain;
+      if (!(idx >= 0 && idx < b2.qa.length)) return;
+      var removed = b2.qa.splice(idx, 1)[0];
+      saveBrain();
+      pushLog('system', '🗑 지식 삭제: [' + (removed.seed ? '기본' : '내 지식') + '] ' + truncate(removed.q, 40), true);
+      markDirty();
+    });
+    bindAct('factList', 'fact-del', function (idx) {
+      var b2 = store.brain;
+      if (!(idx >= 0 && idx < b2.facts.length)) return;
+      var removed = b2.facts.splice(idx, 1)[0];
+      saveBrain();
+      pushLog('system', '🗑 자동 기억 사실 삭제: ' + removed.key + ': ' + removed.value, true);
+      markDirty();
+    });
+
+    var memHtml = '';
+    if (store.memories.length) {
+      for (var i = 0; i < store.memories.length; i++) {
+        memHtml += '<div class="item-row"><span class="item-idx">' + (i + 1) + '</span><span class="item-text">' + esc(store.memories[i].text) + '</span><button type="button" class="item-btn" data-act="mem-del" data-idx="' + i + '" aria-label="기억 ' + (i + 1) + ' 삭제">✕</button></div>';
+      }
+    } else {
+      memHtml = '<p class="empty">아직 저장된 기억이 없어요.</p>';
+    }
+    byId('memList').innerHTML = memHtml;
+
+    var taskHtml = '';
+    if (store.tasks.length) {
+      for (var t = 0; t < store.tasks.length; t++) {
+        var tk = store.tasks[t];
+        taskHtml += '<div class="item-row' + (tk.done ? ' is-done' : '') + '"><button type="button" class="item-check" data-act="task-toggle" data-idx="' + t + '" aria-pressed="' + (tk.done ? 'true' : 'false') + '" aria-label="' + (t + 1) + '번 할 일 완료 전환">' + (tk.done ? '✓' : '○') + '</button><span class="item-text">' + esc(tk.text) + '</span><button type="button" class="item-btn" data-act="task-del" data-idx="' + t + '" aria-label="' + (t + 1) + '번 할 일 삭제">✕</button></div>';
+      }
+    } else {
+      taskHtml = '<p class="empty">아직 할 일이 없어요.</p>';
+    }
+    byId('taskList').innerHTML = taskHtml;
+
+    var ddayHtml = '';
+    if (store.ddays.length) {
+      for (var d = 0; d < store.ddays.length; d++) {
+        var dd = store.ddays[d];
+        ddayHtml += '<div class="item-row"><span class="item-idx">' + (d + 1) + '</span><span class="item-text">' + esc(dd.label) + '<span class="item-sub">' + esc(dd.date) + ' · <span class="dday-tag">' + esc(ddayLabel(dd.date)) + '</span></span></span><button type="button" class="item-btn" data-act="dday-del" data-idx="' + d + '" aria-label="디데이 ' + (d + 1) + ' 삭제">✕</button></div>';
+      }
+    } else {
+      ddayHtml = '<p class="empty">등록된 디데이가 없어요.</p>';
+    }
+    byId('ddayList').innerHTML = ddayHtml;
+
+    bindAct('memList', 'mem-del', function (idx) {
+      if (!(idx >= 0 && idx < store.memories.length)) return;
+      var removed = store.memories.splice(idx, 1)[0];
+      saveMemories();
+      pushLog('system', '🗑 기억 삭제: "' + truncate(removed.text, 40) + '"', true);
+      markDirty();
+    });
+    bindAct('taskList', 'task-toggle', function (idx) {
+      if (!(idx >= 0 && idx < store.tasks.length)) return;
+      var task = store.tasks[idx];
+      task.done = !task.done;
+      saveTasks();
+      pushLog('system', (task.done ? '☑ 완료: "' : '☐ 다시 할 일: "') + truncate(task.text, 40) + '"', true);
+      markDirty();
+    });
+    bindAct('taskList', 'task-del', function (idx) {
+      if (!(idx >= 0 && idx < store.tasks.length)) return;
+      var removed = store.tasks.splice(idx, 1)[0];
+      saveTasks();
+      pushLog('system', '🗑 할 일 삭제: "' + truncate(removed.text, 40) + '"', true);
+      markDirty();
+    });
+    bindAct('ddayList', 'dday-del', function (idx) {
+      if (!(idx >= 0 && idx < store.ddays.length)) return;
+      var removed = store.ddays.splice(idx, 1)[0];
+      saveDdays();
+      pushLog('system', '🗑 디데이 삭제: ' + removed.label + ' (' + removed.date + ')', true);
+      markDirty();
+    });
+  }
+
+  function renderToolsPanel() {
+    var ni = byId('nickInput');
+    if (ni && document.activeElement !== ni) ni.value = nick();
+    var tg = byId('ttsToggle');
+    var on = !!store.settings.tts;
+    if (tg) {
+      tg.classList.toggle('is-on', on);
+      tg.setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+    var pc = byId('presetCurrent');
+    if (pc) pc.textContent = String(store.settings.preset);
+    var hint = byId('ttsHint');
+    if (hint) {
+      hint.textContent = !store.ttsSupported
+        ? '이 기기에서는 음성 읽기(TTS)가 지원되지 않아요. 글자로만 답해 드려요.'
+        : (on ? '켜짐 · 답변을 한국어(ko-KR) 음성으로 읽어 드려요.' : '꺼짐 · 글자로만 답해 드려요.');
+    }
+    var rateEl = byId('ttsRateRange');
+    if (rateEl) rateEl.value = String(clampNum(store.settings.ttsRate, 0.8, 1.4, 1));
+    var rateVal = byId('ttsRateVal');
+    if (rateVal) rateVal.textContent = clampNum(store.settings.ttsRate, 0.8, 1.4, 1).toFixed(2) + 'x';
+    var pitchEl = byId('ttsPitchRange');
+    if (pitchEl) pitchEl.value = String(clampNum(store.settings.ttsPitch, 0.7, 1.4, 1));
+    var pitchVal = byId('ttsPitchVal');
+    if (pitchVal) pitchVal.textContent = clampNum(store.settings.ttsPitch, 0.7, 1.4, 1).toFixed(2);
+    fillVoiceOptions();
+    var sfxBtn = byId('sfxToggle');
+    var sfxOn = store.settings.sfx !== false;
+    if (sfxBtn) {
+      sfxBtn.classList.toggle('is-on', sfxOn);
+      sfxBtn.setAttribute('aria-checked', sfxOn ? 'true' : 'false');
+    }
+    var vh = byId('voiceHint');
+    if (vh) {
+      vh.textContent = '적용 중: 속도 ' + clampNum(store.settings.ttsRate, 0.8, 1.4, 1).toFixed(2) + 'x · 음높이 ' + clampNum(store.settings.ttsPitch, 0.7, 1.4, 1).toFixed(2) + ' · 보이스 ' + (store.settings.ttsVoice || '자동') + ' · 효과음 ' + (sfxOn ? '켜짐' : '꺼짐');
+    }
+    updateTimerUI();
+    var pid = personaId(), pinfo = personaInfo(pid);
+    var pBadge = byId('personaBadge');
+    if (pBadge) pBadge.textContent = pinfo.emoji + ' ' + pinfo.name;
+    var pWrap = byId('personaButtons');
+    if (pWrap) {
+      var pbtns = pWrap.querySelectorAll('[data-persona]');
+      for (var pi = 0; pi < pbtns.length; pi++) {
+        var onP = pbtns[pi].getAttribute('data-persona') === pid;
+        pbtns[pi].classList.toggle('is-active', onP);
+        pbtns[pi].setAttribute('aria-pressed', onP ? 'true' : 'false');
+      }
+    }
+    var pNotice = byId('personaHint');
+    if (pNotice) pNotice.textContent = '현재: ' + pinfo.emoji + ' ' + pinfo.name + ' — ' + pinfo.desc + '. 명령: "모드 코치" · "모드 해커" · "모드 친구" · "모드 표준"';
+    var rl = byId('routineList');
+    if (rl) {
+      var list = allRoutines();
+      var rh = '';
+      for (var ri = 0; ri < list.length; ri++) {
+        var ro = list[ri];
+        rh += '<div class="item-row"><button type="button" class="routine-run" data-act="routine-run" data-idx="' + ri + '"><span>⚡ ' + esc(ro.name) + (ro.custom ? ' <span class="qa-tag qa-tag--mine">내 루틴</span>' : ' <span class="qa-tag">기본</span>') + '</span><small>' + esc(ro.desc) + '</small></button>' + (ro.custom ? '<button type="button" class="item-btn" data-act="routine-del" data-idx="' + ri + '" aria-label="루틴 ' + esc(ro.name) + ' 삭제">✕</button>' : '') + '</div>';
+      }
+      rl.innerHTML = rh;
+      bindAct('routineList', 'routine-run', function (idx) {
+        var ls = allRoutines();
+        if (ls[idx]) handleSubmit('루틴 ' + ls[idx].name);
+      });
+      bindAct('routineList', 'routine-del', function (idx) {
+        var ls2 = allRoutines();
+        if (!ls2[idx] || !ls2[idx].custom) return;
+        var dr = deleteRoutineResult(ls2[idx].name);
+        pushLog('system', dr.text, true);
+        markDirty();
+      });
+    }
+    updateBrainHud();
+  }
+
+  function fillVoiceOptions() {
+    var sel = byId('ttsVoiceSelect');
+    if (!sel) return;
+    var ko = koVoices();
+    var cur = String(store.settings.ttsVoice || '');
+    var html = '<option value="">자동 (한국어 우선)</option>';
+    var found = false;
+    for (var i = 0; i < ko.length; i++) {
+      var nm = String(ko[i].name || '');
+      if (!nm) continue;
+      if (nm === cur) found = true;
+      html += '<option value="' + esc(nm) + '">' + esc(nm + ' (' + (ko[i].lang || 'ko') + ')') + '</option>';
+    }
+    if (cur && !found) html += '<option value="' + esc(cur) + '">' + esc(cur) + ' (저장됨)</option>';
+    sel.innerHTML = html;
+    sel.value = cur;
+  }
+  function onTuningChange() {
+    var rateEl = byId('ttsRateRange');
+    if (rateEl) {
+      store.settings.ttsRate = clampNum(rateEl.value, 0.8, 1.4, 1);
+      var rv = byId('ttsRateVal');
+      if (rv) rv.textContent = store.settings.ttsRate.toFixed(2) + 'x';
+    }
+    var pitchEl = byId('ttsPitchRange');
+    if (pitchEl) {
+      store.settings.ttsPitch = clampNum(pitchEl.value, 0.7, 1.4, 1);
+      var pv = byId('ttsPitchVal');
+      if (pv) pv.textContent = store.settings.ttsPitch.toFixed(2);
+    }
+    saveSettings();
+    var vh = byId('voiceHint');
+    if (vh) {
+      vh.textContent = '적용 중: 속도 ' + clampNum(store.settings.ttsRate, 0.8, 1.4, 1).toFixed(2) + 'x · 음높이 ' + clampNum(store.settings.ttsPitch, 0.7, 1.4, 1).toFixed(2) + ' · 보이스 ' + (store.settings.ttsVoice || '자동') + ' · 효과음 ' + (store.settings.sfx !== false ? '켜짐' : '꺼짐');
+    }
+  }
+  function onVoiceChange() {
+    var sel = byId('ttsVoiceSelect');
+    store.settings.ttsVoice = sel ? String(sel.value || '').slice(0, 120) : '';
+    saveSettings();
+    var vh = byId('voiceHint');
+    if (vh) vh.textContent = '보이스: ' + (store.settings.ttsVoice || '자동 (한국어 우선)') + ' — 다음 답변부터 적용돼요.';
+  }
+  function toggleSfx() {
+    store.settings.sfx = !(store.settings.sfx !== false);
+    saveSettings();
+    renderToolsPanel();
+    if (store.settings.sfx) playSfx('ding');
+  }
+  function saveNickname() {
+    var v = String(byId('nickInput').value || '').trim().slice(0, 20);
+    if (!v) { pushLog('system', '호칭이 비어 있어요. 예: 지형', true); return; }
+    store.settings.nickname = v;
+    saveSettings();
+    var ni = byId('nickInput');
+    if (ni) ni.value = v;
+    pushLog('system', '⚙️ 호칭을 "' + v + '"님으로 저장했어요.', true);
+    markDirty();
+  }
+  function toggleTts() {
+    store.settings.tts = !store.settings.tts;
+    saveSettings();
+    updateSoundChips();
+    if (!store.settings.tts) {
+      try { if (window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') window.speechSynthesis.cancel(); } catch (e) {}
+      markSpeechDone();
+      markDirty();
+    } else {
+      markDirty();
+      speak('음성 읽기를 켰습니다.');
+    }
+  }
+  function runCipherTool() {
+    var modeEl = byId('cipherMode');
+    var mode = modeEl ? modeEl.value : 'caesar-enc';
+    var input = String(byId('cipherInput').value || '');
+    var out = byId('cipherOut');
+    if (!input.trim()) { out.value = '먼저 문장을 입력해 주세요.'; out.textContent = out.value; return; }
+    var res;
+    if (mode === 'caesar-enc') res = caesarShift(input.trim(), 3);
+    else if (mode === 'caesar-dec') res = caesarShift(input.trim(), -3);
+    else if (mode === 'b64-enc') res = b64Encode(input.trim());
+    else { var dec = b64Decode(input); res = dec === null ? '❌ 올바른 Base64 문장이 아니에요.' : dec; }
+    out.value = res;
+    out.textContent = res;
+  }
+  function makeBackup() {
+    var payload = {
+      app: 'JARVIS Mk.4', version: 4, exportedAt: new Date().toISOString(),
+      nickname: store.settings.nickname, tts: store.settings.tts, preset: store.settings.preset, persona: store.settings.persona,
+      ttsRate: store.settings.ttsRate, ttsPitch: store.settings.ttsPitch, ttsVoice: store.settings.ttsVoice, sfx: store.settings.sfx,
+      memories: store.memories, tasks: store.tasks, ddays: store.ddays, brain: store.brain
+    };
+    var txt = JSON.stringify(payload, null, 2);
+    var ta = byId('backupOut');
+    ta.value = txt;
+    ta.textContent = txt;
+    byId('backupMsg').textContent = '백업 JSON을 만들었어요 (' + txt.length + '자 · 지식 ' + store.brain.qa.length + ' · 사실 ' + store.brain.facts.length + ' · 루틴 ' + store.brain.routines.length + '). 길게 눌러 전체 선택해 복사할 수 있어요.';
+    return txt;
+  }
+  function restoreBackup() {
+    var raw = String(byId('backupOut').value || '');
+    var msg = byId('backupMsg');
+    var obj;
+    try { obj = JSON.parse(raw); } catch (e) { msg.textContent = '❌ JSON 형식이 올바르지 않아요.'; return false; }
+    if (!isObj(obj) || (!Array.isArray(obj.memories) && !Array.isArray(obj.tasks) && !Array.isArray(obj.ddays))) {
+      msg.textContent = '❌ JARVIS 백업 JSON이 아니에요.';
+      return false;
+    }
+    if (Array.isArray(obj.memories)) store.memories = sanitizeMemories(obj.memories);
+    if (Array.isArray(obj.tasks)) store.tasks = sanitizeTasks(obj.tasks);
+    if (Array.isArray(obj.ddays)) store.ddays = sanitizeDdays(obj.ddays);
+    if (typeof obj.nickname === 'string' && obj.nickname.trim()) store.settings.nickname = obj.nickname.trim().slice(0, 20);
+    if (typeof obj.tts === 'boolean') store.settings.tts = obj.tts;
+    if ([10, 25, 40].indexOf(Number(obj.preset)) >= 0) store.settings.preset = Number(obj.preset);
+    if (typeof obj.persona === 'string' && PERSONA_ORDER.indexOf(obj.persona) >= 0) store.settings.persona = obj.persona;
+    if (obj.ttsRate !== undefined) store.settings.ttsRate = clampNum(obj.ttsRate, 0.8, 1.4, 1);
+    if (obj.ttsPitch !== undefined) store.settings.ttsPitch = clampNum(obj.ttsPitch, 0.7, 1.4, 1);
+    if (typeof obj.ttsVoice === 'string') store.settings.ttsVoice = obj.ttsVoice.trim().slice(0, 120);
+    if (typeof obj.sfx === 'boolean') store.settings.sfx = obj.sfx;
+    var restoredBrain = false;
+    if (isObj(obj.brain)) {
+      store.brain = ensureSeeds(sanitizeBrain(obj.brain));
+      saveBrain();
+      restoredBrain = true;
+    }
+    saveMemories(); saveTasks(); saveDdays(); saveSettings();
+    updateSoundChips(); updateDataChip(); updateBrainHud();
+    renderMemoryPanel(); renderToolsPanel();
+    var brainNote = restoredBrain ? ' · 지식 ' + store.brain.qa.length + ' · 루틴 ' + store.brain.routines.length : '';
+    msg.textContent = '✅ 복원 완료 — 기억 ' + store.memories.length + ' · 할 일 ' + store.tasks.length + ' · 디데이 ' + store.ddays.length + brainNote;
+    pushLog('system', '💾 백업에서 복원했어요. (기억 ' + store.memories.length + ' · 할 일 ' + store.tasks.length + ' · 디데이 ' + store.ddays.length + brainNote + ')', true);
+    return true;
+  }
+  function onResetBtn() {
+    var btn = byId('resetBtn');
+    var now = Date.now();
+    if (btn.getAttribute('data-armed') === '1' && now <= resetArmedUntil) {
+      btn.setAttribute('data-armed', '0');
+      btn.textContent = '전체 초기화';
+      resetArmedUntil = 0;
+      doReset();
+      var m0 = byId('resetMsg');
+      if (m0) m0.textContent = '초기화가 끝났어요.';
+    } else {
+      resetArmedUntil = now + 6000;
+      btn.setAttribute('data-armed', '1');
+      btn.textContent = '정말 초기화할까요? 한 번 더 누르세요';
+      var m1 = byId('resetMsg');
+      if (m1) m1.textContent = '6초 안에 한 번 더 누르면 모든 데이터가 지워져요.';
+      setTimeout(function () {
+        if (Date.now() > resetArmedUntil) {
+          btn.setAttribute('data-armed', '0');
+          btn.textContent = '전체 초기화';
+        }
+      }, 6100);
+    }
+  }
+
+  /* ─────────────────────────── 시계·부팅 ─────────────────────────── */
+  function updateClock() {
+    var d = new Date();
+    var ct = byId('clockTime');
+    var cd = byId('clockDate');
+    if (ct) ct.textContent = timeHms(d);
+    if (cd) cd.textContent = d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' (' + WEEKDAYS[d.getDay()] + ')';
+  }
+  function bootGreeting() {
+    var d = new Date();
+    var first = pickByPersona({
+      standard: 'JARVIS Mk.4 온라인. ' + dateKoLong(d) + ' ' + timeKo12(d) + '입니다, ' + nick() + '님. ⚡',
+      coach: 'JARVIS Mk.4 코치 모드 온라인! ' + dateKoLong(d) + ' ' + timeKo12(d) + '입니다, ' + nick() + '님. 🔥',
+      hacker: 'JARVIS Mk.4 해커 모드 접속 완료. ' + dateKoLong(d) + ' ' + timeKo12(d) + '입니다, ' + nick() + '님. 🕶️',
+      friend: 'JARVIS Mk.4 왔어! ' + dateKoLong(d) + ' ' + timeKo12(d) + '이야, ' + nick() + '아. 😎'
+    });
+    var lines = [
+      first,
+      '명령을 기다리고 있어요. "도움말" · "핸즈프리" · "루틴 공부" · "퀴즈" · "배운 것"'
+    ];
+    appendLogRow({ role: 'jarvis', text: lines.join('\n'), ts: d.getTime() });
+  }
+
+  function bindStatic() {
+    var form = byId('cmdForm');
+    form.addEventListener('submit', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      handleSubmit(byId('cmdInput').value);
+    });
+
+    var chips = byId('quickChips').querySelectorAll('[data-cmd]');
+    for (var i = 0; i < chips.length; i++) {
+      (function (node) {
+        node.addEventListener('click', function () { handleSubmit(node.getAttribute('data-cmd')); });
+      })(chips[i]);
+    }
+
+    byId('micBtn').addEventListener('click', onMicClick);
+
+    byId('tabBtnConsole').addEventListener('click', function () { switchTab('console'); });
+    byId('tabBtnMemory').addEventListener('click', function () { switchTab('memory'); });
+    byId('tabBtnTools').addEventListener('click', function () { switchTab('tools'); });
+
+    byId('memForm').addEventListener('submit', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      var input = byId('memInput');
+      var v = String(input.value || '').trim();
+      if (!v) return;
+      var r = addMemory(v);
+      if (r.error) { pushLog('system', '⚠️ ' + r.error, true); return; }
+      if (r.dup) { pushLog('system', '🧠 이미 기억하고 있어요: "' + v + '"', true); return; }
+      input.value = '';
+      pushLog('system', '🧠 기억 추가 (' + store.memories.length + '): "' + r.item.text + '"', true);
+      markDirty();
+    });
+
+    byId('qaForm').addEventListener('submit', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      var qv = String(byId('qaQ').value || '').trim();
+      var av = String(byId('qaA').value || '').trim();
+      if (!qv || !av) { pushLog('system', '🧠 질문과 대답을 모두 적어 주세요.', true); return; }
+      var qr = learnQA(qv, av);
+      if (qr.error) { pushLog('system', '⚠️ ' + qr.error, true); return; }
+      byId('qaQ').value = '';
+      byId('qaA').value = '';
+      pushLog('system', (qr.updated ? '♻️ 지식 갱신: ' : '🧠 지식 추가: ') + qr.item.q + ' → ' + truncate(qr.item.a, 40), true);
+      markDirty();
+    });
+
+    byId('factForm').addEventListener('submit', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      var fk = String(byId('factKey').value || '').trim();
+      var fv = String(byId('factValue').value || '').trim();
+      if (!fk || !fv) { pushLog('system', '📌 항목과 내용을 모두 적어 주세요.', true); return; }
+      var fr = setFactDirect(fk, fv);
+      if (fr.error) { pushLog('system', '⚠️ ' + fr.error, true); return; }
+      byId('factKey').value = '';
+      byId('factValue').value = '';
+      pushLog('system', '📌 사실 ' + (fr.updated ? '갱신' : '추가') + ': ' + fr.item.key + ' = ' + fr.item.value, true);
+      markDirty();
+    });
+
+    byId('taskForm').addEventListener('submit', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      var input = byId('taskInput');
+      var v = String(input.value || '').trim();
+      if (!v) return;
+      if (store.tasks.length >= 200) { pushLog('system', '⚠️ 할 일이 200개를 넘었어요.', true); return; }
+      store.tasks.push({ id: newId(), text: v.slice(0, 200), done: false, ts: Date.now() });
+      saveTasks();
+      input.value = '';
+      pushLog('system', '📋 할 일 추가 (' + store.tasks.length + '): "' + truncate(v, 40) + '"', true);
+      markDirty();
+    });
+
+    byId('ddayForm').addEventListener('submit', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      var label = String(byId('ddayLabel').value || '').trim() || '기념일';
+      var rawDate = String(byId('ddayDate').value || '').trim();
+      var dm = rawDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      var iso = dm ? parseYmd(dm[1], dm[2], dm[3]) : null;
+      if (!iso) { pushLog('system', '📅 날짜를 골라 주세요. (달력에서 날짜를 선택하면 돼요)', true); return; }
+      var res = addDday(iso, label);
+      pushLog('system', res.text, true);
+      if (res.dirty) {
+        byId('ddayLabel').value = '';
+        byId('ddayDate').value = '';
+        markDirty();
+      }
+    });
+
+    byId('nickSaveBtn').addEventListener('click', saveNickname);
+    byId('ttsToggle').addEventListener('click', toggleTts);
+
+    var presets = [10, 25, 40];
+    for (var p = 0; p < presets.length; p++) {
+      (function (mins) {
+        var b = byId('preset' + mins);
+        if (!b) return;
+        b.addEventListener('click', function () {
+          store.settings.preset = mins;
+          saveSettings();
+          var pc = byId('presetCurrent');
+          if (pc) pc.textContent = String(mins);
+          handleSubmit('타이머 ' + mins + '분');
+        });
+      })(presets[p]);
+    }
+    byId('timerStopBtn').addEventListener('click', function () { handleSubmit('타이머 중지'); });
+    byId('cipherRun').addEventListener('click', runCipherTool);
+    var pWrap = byId('personaButtons');
+    if (pWrap) {
+      var pbs = pWrap.querySelectorAll('[data-persona]');
+      for (var pb = 0; pb < pbs.length; pb++) {
+        (function (node) {
+          node.addEventListener('click', function () {
+            var pid = node.getAttribute('data-persona');
+            var resP = setPersona(pid);
+            if (resP) {
+              pushLog('system', '🎭 모드 변경: ' + personaInfo(pid).emoji + ' ' + personaInfo(pid).name, true);
+              pushLog('jarvis', resP.text, true);
+              speak(resP.speak);
+            }
+          });
+        })(pbs[pb]);
+      }
+    }
+    byId('backupMake').addEventListener('click', makeBackup);
+    byId('backupRestore').addEventListener('click', restoreBackup);
+    byId('resetBtn').addEventListener('click', onResetBtn);
+
+    /* Mk.4: 핸즈프리 · 배너 · 보이스 튜닝 · SFX · PWA 설치 */
+    var hfBtn = byId('handsFreeBtn');
+    if (hfBtn) hfBtn.addEventListener('click', onHandsFreeBtnClick);
+    var micClose = byId('micBannerClose');
+    if (micClose) micClose.addEventListener('click', function () { var b = byId('micBanner'); if (b) b.hidden = true; });
+    var rateEl = byId('ttsRateRange');
+    if (rateEl) { rateEl.addEventListener('input', onTuningChange); rateEl.addEventListener('change', onTuningChange); }
+    var pitchEl = byId('ttsPitchRange');
+    if (pitchEl) { pitchEl.addEventListener('input', onTuningChange); pitchEl.addEventListener('change', onTuningChange); }
+    var voiceSel = byId('ttsVoiceSelect');
+    if (voiceSel) voiceSel.addEventListener('change', onVoiceChange);
+    var sfxBtn = byId('sfxToggle');
+    if (sfxBtn) sfxBtn.addEventListener('click', toggleSfx);
+    var pwaBtn = byId('pwaInstallBtn');
+    if (pwaBtn) pwaBtn.addEventListener('click', onPwaInstallClick);
+    try {
+      window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+      window.addEventListener('appinstalled', onAppInstalled);
+    } catch (e) {}
+    try {
+      if (window.speechSynthesis && typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', function () { fillVoiceOptions(); });
+      }
+    } catch (e) {}
+  }
+
+  function boot() {
+    loadState();          // 읽기만 한다 — 저장은 사용자가 무언가를 바꿀 때만
+    detectTts();
+    updateSoundChips();
+    updateDataChip();
+    updateBrainHud();
+    initStt();
+    setHandsFreeUI();
+    updateClock();
+    renderLogs();
+    bindStatic();
+    renderMemoryPanel();
+    renderToolsPanel();
+    switchTab('console');
+    updateTimerUI();
+    refreshReactor();
+    bootGreeting();
+    renderPwaUI();
+    registerJarvisServiceWorker();
+    playSfx('boot');
+    setInterval(updateClock, 1000);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
