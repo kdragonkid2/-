@@ -1,7 +1,7 @@
 {
-  "name": "JARVIS Mk.4 — 개인 비서",
+  "name": "JARVIS Mk.5 — 끝판왕 개인 비서",
   "short_name": "JARVIS",
-  "description": "크롬 핸즈프리 음성 PWA 개인 비서 — 아크 리액터 HUD, 학습 엔진, 퀴즈, 루틴, 타이머, 오프라인 동작",
+  "description": "크롬 핸즈프리 음성 PWA 개인 비서 — 아크 리액터 HUD, 대화형 메모리, 코딩·보안 랩, 미션·XP, 비상 시간표, 명령 팔레트, 오프라인 동작",
   "lang": "ko",
   "dir": "ltr",
   "id": "./",
