@@ -4,7 +4,7 @@
 
 ## 🌐 웹에서 바로 쓰기 (GitHub Pages에 올린 뒤)
 
-- 주소: `https://kdragonkid2.github.io/jarvis/` *(저장소 `kdragonkid2/jarvis`를 만들고 이 폴더를 push하면 열려요)*
+- 주소: `https://kdragonkid2.github.io/-/` *(저장소 `kdragonkid2/-`의 `main` 브랜치를 GitHub Pages로 배포)*
 - 휴대폰 크롬에서 주소를 열고 **📱 홈 화면에 앱 설치** 버튼(또는 주소창 ⋮ → **앱 설치** / **홈 화면에 추가**)을 누르면 홈 화면에 아크 리액터 아이콘이 생겨요.
 - **핸즈프리 대화**: 마이크 권한을 허용한 뒤 콘솔의 **🔁 핸즈프리** 버튼을 누르면 `듣기 → 대답(TTS) → 다시 듣기`가 자동으로 반복돼요. 멈추려면 버튼을 다시 누르거나 **"핸즈프리 꺼"**, **"자비스 그만"**이라고 말하면 돼요.
 - 아이폰 사파리: **공유** → **홈 화면에 추가** → **추가** (TTS·STT는 기기 지원에 따라 달라요)
@@ -21,7 +21,7 @@
 
 1. **수정**: VS Code에서 이 폴더의 `index.html`(또는 Pickle 미니앱 원본 `mini-apps/jarvis/index.html`)을 고치고 저장(`Ctrl+S`)합니다.
 2. **올리기**: 터미널에서 `git add . && git commit -m "JARVIS 업데이트" && git push`를 실행합니다.
-3. **확인**: 1~2분 뒤 `https://kdragonkid2.github.io/jarvis/`를 새로고침하면 바뀐 JARVIS가 열립니다. (서비스워커 `jarvis-mk5-cache-1`이 캐시를 갱신해요)
+3. **확인**: 1~2분 뒤 `https://kdragonkid2.github.io/-/`를 새로고침하면 바뀐 JARVIS가 열립니다. (서비스워커 `jarvis-mk5-cache-1`이 캐시를 갱신해요)
 
 ## ✨ Mk.5 끝판왕 신기능
 
