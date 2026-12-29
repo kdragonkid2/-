@@ -1,6 +1,6 @@
-// JARVIS Mk.5.1 — 오프라인 캐싱 서비스워커
+// JARVIS Mk.6 — 오프라인 캐싱 서비스워커
 // GitHub Pages(https)나 localhost에서만 index.html 쪽에서 등록합니다. file:// 나 미니앱 샌드박스에서는 등록하지 않아요.
-const JARVIS_CACHE = "jarvis-mk5.1-cache-1";
+const JARVIS_CACHE = "jarvis-mk6-cache-1";
 const JARVIS_CORE = [
   "./",
   "./index.html",
